@@ -8,7 +8,7 @@ With the default settings ($3.56/L, 23% kiosk discount, two $4-off-$50 vouchers,
 
 The calculator alone needs nothing: open `frontend/index.html` in a browser.
 
-For price autofill and the AI features, run the server (Python 3.11 or newer):
+For live pump prices and receipt image reading, run the server (Python 3.11 or newer):
 
 ```
 python3.12 -m venv .venv && source .venv/bin/activate
@@ -19,16 +19,18 @@ uvicorn backend.main:app --reload
 
 Then open <http://localhost:8000>.
 
-A DeepSeek key is optional. Without one the calculator and price autofill still work, and the AI buttons say they are off. `.env` is gitignored; never commit it.
+A DeepSeek key is optional and only used to read receipt images. Without one the calculator, live prices and manual receipt entry still work. `.env` is gitignored; never commit it.
 
 ## Features
 
-- Best pump amount for every voucher combination, with a receipt breakdown, a cost-per-litre chart and dead zone warnings.
-- A plan for using up all your vouchers. It repeats the best single fill, assumes the card rebate can be used on every visit, and is not guaranteed to be the best overall.
-- Latest pump prices.
-- With a key: read promo text into settings (you click Apply), check a pasted receipt against your settings, and explain the result in plain English. The text you paste is sent to DeepSeek; runs of 12 or more digits in receipts are masked first.
+- Best pump amount for every voucher combination, with a breakdown, a cost-per-litre chart and dead zone warnings.
+- A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It repeats the best single fill, assumes the card discount works on every visit, and is not guaranteed to be the best overall.
+- Pick a brand and grade to fill in today's pump price.
+- Check a receipt: cost per litre paid, whether the fill was optimal, discounts missed, which calculation order it used and any line that does not add up. Type the numbers in, or upload a photo and correct what was read.
 
-The AI only extracts or rephrases. All prices, discounts and optimums are computed by the code.
+## Receipt photos
+
+The photo is shrunk in your browser to at most 2000px and re-saved as JPEG, which strips location data. It is then sent to DeepSeek, so cover any card number first. The server does not log or store it. DeepSeek only copies the printed numbers; all the maths is done by the code.
 
 ## Pump prices
 
@@ -43,7 +45,7 @@ The default matches a real SPC receipt: vouchers, then the kiosk percentage, the
 ## Tests
 
 ```
-npm test           # optimiser (Node)
+npm test           # optimiser and receipt analysis (Node)
 python -m pytest   # backend; no network or key needed
 ```
 

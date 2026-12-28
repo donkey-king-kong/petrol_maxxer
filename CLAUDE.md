@@ -17,10 +17,12 @@ Full requirements: `docs/SPEC.md`. Design decisions, which win where they differ
 ## Architecture
 
 - `frontend/optimizer.js`: all optimiser maths, pure, no DOM. **`computeFill(P, combo, settings)` lives here.** Classic script, not an ES module, so the page also works when opened from disk.
+- `frontend/receipt.js`: receipt analysis, pure, no DOM, classic script. Uses `optimizer.js` for all the maths.
 - `frontend/index.html`: the UI, vanilla JS, no build step, no CDN.
 - `backend/`: FastAPI. Serves `frontend/` only, plus the `/api` routes. Holds the DeepSeek key; the frontend never sees it.
 - AI is optional. The calculator must work with no backend and no key.
-- The LLM only extracts or rephrases. It never computes prices, discounts or the optimum.
+- DeepSeek is only used to read receipt images. It copies printed numbers and never computes anything.
+- Receipt images are never logged or stored.
 
 ## Calculation order (default, matches a real SPC receipt)
 
@@ -32,7 +34,7 @@ Full requirements: `docs/SPEC.md`. Design decisions, which win where they differ
 
 Keep intermediate values unrounded. Round for display only.
 
-`backend/receipt.py` has a Python port of this formula for the receipt check. `tests/fixtures/fill_cases.json` is run against both versions, so change them together.
+The formula exists only in `frontend/optimizer.js`. Do not port it to Python. `tests/fixtures/fill_cases.json` is run against it.
 
 ## Commands
 
@@ -40,6 +42,6 @@ Keep intermediate values unrounded. Round for display only.
 python3.12 -m venv .venv && source .venv/bin/activate   # system python3 is 3.9, too old
 pip install -r backend/requirements.txt
 uvicorn backend.main:app --reload                       # http://localhost:8000
-npm test                                                # optimiser tests
+npm test                                                # optimiser and receipt tests
 python -m pytest                                        # backend tests
 ```

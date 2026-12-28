@@ -9,20 +9,17 @@ backend/
   main.py          app, routes, static mount (frontend/ only, mounted after /api)
   config.py        .env loading
   deepseek.py      client: timeout, retry, usage logging, pydantic validation
-  prices.py        fetch, parse, validate, average, cache
-  promo.py         promo text -> settings
-  receipt.py       receipt extraction, Python compute_fill, comparison
-  explain.py       explanation
+  prices.py        fetch, parse, validate, cache
+  receipt.py       image checks and receipt reading
 frontend/
   optimizer.js     pure maths
+  receipt.js       pure receipt analysis, on top of optimizer.js
   index.html       UI, CSS and page JS inline
 tests/
-  js/optimizer.test.js
+  js/*.test.js
   backend/test_*.py
   fixtures/        already present, do not edit the expected values
 ```
-
-Delete each `.gitkeep` once its folder has a real file.
 
 ## Changes from the spec, with reasons
 
@@ -30,7 +27,9 @@ Delete each `.gitkeep` once its folder has a real file.
 2. **Price source is `https://numbers.sg/data/petrol-prices.csv`** (CC BY 4.0, meant for reuse, no key). Checked 2026-12-28: motorist.sg and petrolprice.sg both forbid automated extraction in their terms, so do not fetch them.
    - It covers **Shell and Caltex only**. SPC, Esso and Sinopec prices are typed in by hand. Say so in the UI. Do not scrape numbers.sg's HTML page to fill the gap.
    - Show the credit: "Source: Shell and Caltex, compiled by Numbers.sg, CC BY 4.0", linking to `https://numbers.sg/prices/petrol/` and `https://creativecommons.org/licenses/by/4.0/`.
-3. **The CSV is parsed in Python first; DeepSeek is the fallback.** The file is a history of price changes, so an old price also "literally appears in the source" and would pass the spec's string check. Python takes the newest row per brand and grade, which is exact and works without a key. If the CSV header is not the expected one and a key is set, use the DeepSeek extractor described in the spec, with its range and string checks. Build and test both paths.
+3. **No AI for prices.** Python takes the newest row per brand and grade, which is exact and works without a key. If the CSV header is not the expected one, use the cache, or show the error if there is none.
+4. **Removed features.** The promo reader, the "explain why" text and price averages from the spec are not built. DeepSeek is only used to read receipt images.
+5. **Receipts are images, not pasted text,** and are analysed in the browser.
 
 ## Optimiser
 
@@ -80,7 +79,7 @@ p=3.56, card $3 min $50, vouchers $4 min $50:
 | **0** | **1** | **54.00** | **47.00** | **12.96%** | **3.0985** |
 | 0 | 2 | 100.00 | 89.00 | 11.00% | 3.1684 |
 
-`tests/fixtures/fill_cases.json` has 11 `computeFill` cases. Run it against both the JS and Python versions, comparing within `1e-6`. For ineligible cases, check only `eligible`.
+`tests/fixtures/fill_cases.json` has 11 `computeFill` cases. Run it against `optimizer.js`, comparing within `1e-6`. For ineligible cases, check only `eligible`.
 
 ## Backend
 
@@ -93,31 +92,40 @@ p=3.56, card $3 min $50, vouchers $4 min $50:
 
 **Errors.** No key returns 503. An upstream failure returns 502. Both carry a short readable `detail` that the UI shows. Nothing AI-related may block the calculator.
 
-**`GET /api/prices`** returns `{ prices: [{brand, grade, listed_price_per_litre, as_of_date}], averages, source, source_url, fetched_at, stale }`.
-- `as_of_date` is the date that price last changed, not the date it was checked. Show both dates in the UI, clearly labelled.
+**`GET /api/prices`** returns `{ prices: [{brand, grade, listed_price_per_litre, as_of_date}], source, source_url, fetched_at, stale }`.
+- `as_of_date` is the date that price last changed, not the date it was checked.
 - The CSV has a source line first and a second, unrelated SingStat table below the brand rows. Stop at the blank line after the brand rows.
-- Reject prices outside 1.50 to 5.00. In the DeepSeek path, compare the string check numerically so `4.3` matches `4.30`.
-- Averages are per grade, over the latest price per brand. Label them "average of Shell and Caltex", not "all brands".
+- Reject prices outside 1.50 to 5.00.
 - Cache for 6 hours in `backend/.cache/`. If a refresh fails, return the old cache with `stale: true`. With no cache, return 502.
 - Use a generic User-Agent with no personal details.
 
-**`POST /api/parse-promo`** takes `{text}` and returns only the fields the text mentions: `{ vouchers?, card?, kiosk_rate? }`. Vouchers in the preview are added as rows, not used to replace existing ones. Missing quantity defaults to 1 and is flagged in the preview. Apply only on click.
+**`POST /api/read-receipt`** takes `{"image": "data:image/jpeg;base64,..."}`. JSON avoids a multipart dependency.
+- PNG or JPEG only, checked by file signature, at most 8 MB decoded. Otherwise 422, or 413 if too big.
+- Sent to `deepseek-flash` as an `image_url` content part with JSON output and thinking disabled. `deepseek-v4-pro` does not take images.
+- Returns `gross, coupon_total, kiosk_discount, total_before_card, card_discount, final_total, litres` (positive number or null) and `brand, grade, date` (text or null). The prompt says to copy only what is printed and never calculate.
+- The image is never logged or stored.
 
-**`POST /api/parse-receipt`** takes `{text, settings}`.
-- DeepSeek extracts gross, coupon total, kiosk discount, total before card, card discount, final and litres. Any may be null. Treat signs as noise and store positive amounts.
-- Every extracted number must appear in the pasted text, or it is dropped.
-- Python then finds the voucher combination matching the coupon total, runs `compute_fill`, and returns one check per line: `{ field, receipt, expected, ok, explanation }`. Tolerance is $0.01 for money and 0.01 for litres.
-- If the kiosk line fails under the selected order but passes under the other, say so. That is how the user confirms the order.
-- Mask digit runs of 12 or more (allowing spaces and dashes) before sending, since receipts can carry card numbers. Skip OCR.
+## Receipt analysis (`frontend/receipt.js`)
 
-**`POST /api/explain`** takes the computed result, already formatted for display. Reject a reply containing a number that was not supplied, retry once, then return an error. Fetch it on a button click, not on every input change. Clear it when inputs change.
+Shown in this order, leaving out what cannot be worked out:
+
+1. Cost per litre paid: `final / litres`.
+2. Optimal or not: compare with the best fill for the current settings at the receipt's own price, `gross / litres`. Differences under $0.001/L count as the same. Prices outside $0.50 to $20 mean a field was misread, so skip.
+3. Discounts missed at the amount pumped: the final paid minus the lowest possible final at that amount.
+4. Which order the kiosk line fits. If only the unselected one, offer to switch. If both, say nothing.
+5. Lines that do not add up, with a tolerance of $0.01, and 0.01 for litres. Totals are checked against the receipt's own lines; vouchers, kiosk, card and litres against the page's settings.
+
+2 and 3 use the vouchers and card entered on the page.
 
 ## UI
 
-- Mobile first, since it is used at the pump. Show the headline without scrolling past a long form.
-- Draw the chart as inline SVG. Plot the best $/L across combinations at each P, from the lowest meaningful P to `P_max`, with the optimum marked.
-- Insert LLM and user text with `textContent`, never `innerHTML`.
-- Under `file://` or with the backend down, AI sections show a short "needs the server" note and everything else works.
+- Inputs on the left, results on the right. On a phone the answer comes first.
+- The answer updates as you type. Under it, one line says which inputs it used, and the untouched defaults are labelled as example numbers.
+- Brand and Grade fill the pump price only when changed, never on load. Typing a price resets Brand.
+- "How discounts are applied" uses radio buttons, because the option labels are too long to fit in a select.
+- Under `file://`, Brand, Grade and image upload are hidden and everything else works.
+- Draw the chart as inline SVG, with the optimum marked.
+- Insert user and server text with `textContent`, never `innerHTML`.
 
 ## Commit order
 
