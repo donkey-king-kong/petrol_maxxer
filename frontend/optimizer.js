@@ -1,0 +1,269 @@
+// Pure optimiser maths. No DOM, no rounding inside the maths.
+// Classic script so that index.html also works when opened from disk.
+(function () {
+  'use strict';
+
+  const EPS = 1e-9; // tolerance on every ">=" threshold
+  const TIE = 1e-12; // savings rates closer than this are equal
+  const MAX_COMBOS = 2000;
+  const MAX_LITRES = 500; // keeps the cent-by-cent search small enough for the browser
+
+  const voucherTotal = (combo, s) => combo.reduce((sum, n, i) => sum + n * s.vouchers[i].value, 0);
+  const requiredSpend = (combo, s) => combo.reduce((sum, n, i) => sum + n * s.vouchers[i].minSpend, 0);
+  const vouchersUsed = (combo) => combo.reduce((sum, n) => sum + n, 0);
+
+  // The formula itself, for a voucher total V and a combined minimum spend.
+  function evaluate(P, V, minSpend, s) {
+    const k = s.kioskRate;
+    const basis = s.minSpendBasis === 'after_kiosk' ? (1 - k) * P : P;
+    let kioskDiscount;
+    let beforeCard;
+    if (s.order === 'kiosk_first') {
+      kioskDiscount = k * P;
+      beforeCard = Math.max(0, (1 - k) * P - V);
+    } else {
+      const rest = Math.max(0, P - V);
+      kioskDiscount = k * rest;
+      beforeCard = (1 - k) * rest;
+    }
+    const card = s.card;
+    const cardApplied = card.enabled && beforeCard >= card.minFinalSpend - EPS;
+    let cardDiscount = 0;
+    if (cardApplied) {
+      cardDiscount = card.type === 'percent'
+        ? Math.min(card.amount * beforeCard, card.cap ?? Infinity)
+        : card.amount;
+      cardDiscount = Math.min(cardDiscount, beforeCard);
+    }
+    return {
+      eligible: basis >= minSpend - EPS,
+      kioskDiscount,
+      beforeCard,
+      cardApplied,
+      cardDiscount,
+      final: beforeCard - cardDiscount,
+    };
+  }
+
+  function computeFill(P, combo, s) {
+    const V = voucherTotal(combo, s);
+    const r = evaluate(P, V, requiredSpend(combo, s), s);
+    return {
+      ...r,
+      gross: P,
+      voucherTotal: V,
+      litres: P / s.pricePerLitre,
+      costPerLitre: (s.pricePerLitre * r.final) / P,
+      savingsRate: 1 - r.final / P,
+      deadZone: vouchersUsed(combo) > 0 && s.card.enabled && !r.cardApplied,
+    };
+  }
+
+  const maxCents = (s) => Math.floor(s.maxLitres * s.pricePerLitre * 100 + 1e-7);
+  const maxPump = (s) => maxCents(s) / 100;
+  const ceilCents = (dollars) => Math.max(1, Math.ceil(dollars * 100 - 1e-7));
+
+  function describe(cents, firstCents, combo, s) {
+    return {
+      ...computeFill(cents / 100, combo, s),
+      combo: combo.slice(),
+      P: cents / 100,
+      vouchersUsed: vouchersUsed(combo),
+      flat: firstCents < cents,
+      flatFrom: firstCents / 100,
+    };
+  }
+
+  // Source of truth: every whole cent up to P_max.
+  function bestByBruteForce(combo, s) {
+    const V = voucherTotal(combo, s);
+    const minSpend = requiredSpend(combo, s);
+    const top = maxCents(s);
+    let bestRate = -Infinity;
+    let first = 0;
+    let last = 0;
+    for (let cents = 1; cents <= top; cents++) {
+      const P = cents / 100;
+      const r = evaluate(P, V, minSpend, s);
+      if (!r.eligible) continue;
+      const rate = 1 - r.final / P;
+      if (rate > bestRate + TIE) {
+        bestRate = rate;
+        first = cents;
+        last = cents;
+      } else if (rate >= bestRate - TIE) {
+        last = cents; // same rate: prefer the larger fill
+      }
+    }
+    return last ? describe(last, first, combo, s) : null;
+  }
+
+  function closedFormValid(s) {
+    return s.order === 'vouchers_first'
+      && s.minSpendBasis === 'gross'
+      && s.vouchers.every((v) => v.minSpend >= v.value)
+      && (!s.card.enabled || (s.card.type === 'fixed' && s.card.minFinalSpend >= s.card.amount));
+  }
+
+  // The savings rate never rises with P except where the card starts to apply,
+  // so only the two ends of each side of that step can be best.
+  function bestByClosedForm(combo, s) {
+    const V = voucherTotal(combo, s);
+    const minSpend = requiredSpend(combo, s);
+    const top = maxCents(s);
+
+    let low = ceilCents(minSpend);
+    while (!evaluate(low / 100, V, minSpend, s).eligible) low++;
+    const candidates = [low, top];
+
+    if (s.card.enabled) {
+      let withCard = ceilCents(Math.max(minSpend, V + s.card.minFinalSpend / (1 - s.kioskRate)));
+      while (withCard <= top && !evaluate(withCard / 100, V, minSpend, s).cardApplied) withCard++;
+      candidates.push(withCard, withCard - 1);
+    }
+
+    const rated = candidates
+      .filter((c) => c >= low && c <= top)
+      .map((c) => ({ c, rate: 1 - evaluate(c / 100, V, minSpend, s).final / (c / 100) }));
+    if (!rated.length) return null;
+    const bestRate = Math.max(...rated.map((x) => x.rate));
+    const tied = rated.filter((x) => x.rate >= bestRate - TIE).map((x) => x.c);
+    return describe(Math.max(...tied), Math.min(...tied), combo, s);
+  }
+
+  // Voucher combinations whose minimum spend fits in the tank, or null if there are too many.
+  function feasibleCombos(s) {
+    const top = maxPump(s);
+    const reach = s.minSpendBasis === 'after_kiosk' ? (1 - s.kioskRate) * top : top;
+    const combos = [];
+    const combo = [];
+    function walk(i, spend) {
+      if (i === s.vouchers.length) {
+        combos.push(combo.slice());
+        return combos.length <= MAX_COMBOS;
+      }
+      const { minSpend, qty } = s.vouchers[i];
+      for (let n = 0; n <= qty && spend + n * minSpend <= reach + EPS; n++) {
+        combo[i] = n;
+        if (!walk(i + 1, spend + n * minSpend)) return false;
+      }
+      return true;
+    }
+    return walk(0, 0) ? combos : null;
+  }
+
+  // Higher savings rate, then fewer vouchers, then the larger fill.
+  function isBetter(a, b) {
+    if (!b) return true;
+    if (Math.abs(a.savingsRate - b.savingsRate) > TIE) return a.savingsRate > b.savingsRate;
+    if (a.vouchersUsed !== b.vouchersUsed) return a.vouchersUsed < b.vouchersUsed;
+    return a.P > b.P + EPS;
+  }
+
+  function optimise(s) {
+    const combos = feasibleCombos(s);
+    if (!combos) return { tooMany: true, best: null, results: [], mismatch: false };
+    const checkClosedForm = closedFormValid(s);
+    let mismatch = false;
+    let best = null;
+    const results = [];
+    for (const combo of combos) {
+      const brute = bestByBruteForce(combo, s);
+      if (checkClosedForm) {
+        const closed = bestByClosedForm(combo, s);
+        const agree = brute && closed
+          ? Math.abs(brute.P - closed.P) < EPS && Math.abs(brute.savingsRate - closed.savingsRate) < EPS
+          : brute === closed;
+        if (!agree) {
+          mismatch = true;
+          console.error('Closed form disagrees with brute force; using brute force.', { combo, brute, closed });
+        }
+      }
+      if (!brute) continue;
+      results.push(brute);
+      if (isBetter(brute, best)) best = brute;
+    }
+    return { tooMany: false, best, results, mismatch };
+  }
+
+  // Greedy: repeat the best single fill until it no longer uses a voucher.
+  function planVouchers(s) {
+    let left = s.vouchers.map((v) => v.qty);
+    const visits = [];
+    while (left.some((q) => q > 0)) {
+      const { tooMany, best } = optimise({ ...s, vouchers: s.vouchers.map((v, i) => ({ ...v, qty: left[i] })) });
+      if (tooMany) return { tooMany: true, visits: [], unused: left, totalSaved: 0 };
+      if (!best || best.vouchersUsed === 0) break;
+      visits.push(best);
+      left = left.map((q, i) => q - best.combo[i]);
+    }
+    const totalSaved = visits.reduce((sum, v) => sum + v.gross - v.final, 0);
+    return { tooMany: false, visits, unused: left, totalSaved };
+  }
+
+  // Best $/L across all combinations at each pump amount, for the chart.
+  function chartSeries(s) {
+    const { tooMany, best, results } = optimise(s);
+    if (tooMany || !best) return [];
+    const top = maxCents(s);
+    // Start at $10, or lower if the optimum is lower.
+    const start = Math.max(1, Math.min(1000, Math.round(best.P * 100), top));
+    const step = Math.max(1, Math.ceil((top - start) / 1500));
+    const samples = new Set([top]);
+    for (let c = start; c <= top; c += step) samples.add(c);
+    for (const r of results) {
+      const c = Math.round(r.P * 100);
+      for (const near of [c - 1, c]) if (near >= start) samples.add(near);
+    }
+    const info = results.map((r) => [voucherTotal(r.combo, s), requiredSpend(r.combo, s)]);
+    return [...samples].sort((a, b) => a - b).map((cents) => {
+      const P = cents / 100;
+      let lowest = Infinity;
+      for (const [V, minSpend] of info) {
+        const r = evaluate(P, V, minSpend, s);
+        if (r.eligible) lowest = Math.min(lowest, r.final);
+      }
+      return { P, costPerLitre: (s.pricePerLitre * lowest) / P };
+    }).filter((point) => Number.isFinite(point.costPerLitre));
+  }
+
+  // Returns { field: message } for every bad input.
+  function validate(s) {
+    const errors = {};
+    const amount = (key, value) => {
+      if (!Number.isFinite(value) || value < 0) errors[key] = 'Enter 0 or more';
+    };
+    if (!Number.isFinite(s.pricePerLitre) || s.pricePerLitre <= 0) errors.pricePerLitre = 'Enter a price above 0';
+    if (!Number.isFinite(s.kioskRate) || s.kioskRate < 0 || s.kioskRate >= 1) errors.kioskRate = 'Enter 0% to under 100%';
+    if (!Number.isFinite(s.maxLitres) || s.maxLitres <= 0 || s.maxLitres > MAX_LITRES) {
+      errors.maxLitres = `Enter litres above 0, up to ${MAX_LITRES}`;
+    }
+    s.vouchers.forEach((v, i) => {
+      amount(`vouchers.${i}.value`, v.value);
+      amount(`vouchers.${i}.minSpend`, v.minSpend);
+      if (!Number.isInteger(v.qty) || v.qty < 0) errors[`vouchers.${i}.qty`] = 'Enter a whole number';
+    });
+    if (s.card.enabled) {
+      amount('card.amount', s.card.amount);
+      if (s.card.type === 'percent' && s.card.amount > 1) errors['card.amount'] = 'Enter 100% or less';
+      amount('card.minFinalSpend', s.card.minFinalSpend);
+      if (s.card.type === 'percent' && s.card.cap !== null) amount('card.cap', s.card.cap);
+    }
+    return errors;
+  }
+
+  const Optimizer = {
+    MAX_COMBOS,
+    computeFill,
+    maxPump,
+    closedFormValid,
+    bestByBruteForce,
+    bestByClosedForm,
+    optimise,
+    planVouchers,
+    chartSeries,
+    validate,
+  };
+  globalThis.Optimizer = Optimizer;
+  if (typeof module !== 'undefined') module.exports = Optimizer;
+})();
