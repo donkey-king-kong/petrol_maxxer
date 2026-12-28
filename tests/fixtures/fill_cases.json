@@ -1,0 +1,397 @@
+[
+  {
+    "name": "SPC receipt",
+    "P": 100,
+    "combo": [
+      2
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 8,
+      "kioskDiscount": 21.16,
+      "beforeCard": 70.84,
+      "cardApplied": true,
+      "cardDiscount": 3,
+      "final": 67.84
+    }
+  },
+  {
+    "name": "one voucher, card just reached",
+    "P": 68.94,
+    "combo": [
+      1
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 4,
+      "kioskDiscount": 14.9362,
+      "beforeCard": 50.0038,
+      "cardApplied": true,
+      "cardDiscount": 3,
+      "final": 47.0038
+    }
+  },
+  {
+    "name": "one cent short: rounds to 50.00 but card must NOT apply",
+    "P": 68.93,
+    "combo": [
+      1
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 4,
+      "kioskDiscount": 14.9339,
+      "beforeCard": 49.9961,
+      "cardApplied": false,
+      "cardDiscount": 0,
+      "final": 49.9961
+    }
+  },
+  {
+    "name": "dead zone",
+    "P": 60,
+    "combo": [
+      1
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 4,
+      "kioskDiscount": 12.88,
+      "beforeCard": 43.12,
+      "cardApplied": false,
+      "cardDiscount": 0,
+      "final": 43.12
+    }
+  },
+  {
+    "name": "no kiosk, exact card boundary",
+    "P": 54,
+    "combo": [
+      1
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 4,
+      "kioskDiscount": 0,
+      "beforeCard": 50,
+      "cardApplied": true,
+      "cardDiscount": 3,
+      "final": 47
+    }
+  },
+  {
+    "name": "voucher min not met",
+    "P": 99.99,
+    "combo": [
+      2
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": false
+    }
+  },
+  {
+    "name": "kiosk first",
+    "P": 100,
+    "combo": [
+      2
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "kiosk_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 8,
+      "kioskDiscount": 23,
+      "beforeCard": 69,
+      "cardApplied": true,
+      "cardDiscount": 3,
+      "final": 66
+    }
+  },
+  {
+    "name": "after-kiosk basis blocks two vouchers",
+    "P": 100,
+    "combo": [
+      2
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "after_kiosk"
+    },
+    "expected": {
+      "eligible": false
+    }
+  },
+  {
+    "name": "percent card, capped",
+    "P": 100,
+    "combo": [
+      2
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "percent",
+        "amount": 0.05,
+        "minFinalSpend": 50,
+        "cap": 3
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 8,
+      "kioskDiscount": 21.16,
+      "beforeCard": 70.84,
+      "cardApplied": true,
+      "cardDiscount": 3,
+      "final": 67.84
+    }
+  },
+  {
+    "name": "percent card, uncapped",
+    "P": 100,
+    "combo": [
+      2
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": true,
+        "type": "percent",
+        "amount": 0.05,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 8,
+      "kioskDiscount": 21.16,
+      "beforeCard": 70.84,
+      "cardApplied": true,
+      "cardDiscount": 3.542,
+      "final": 67.298
+    }
+  },
+  {
+    "name": "card off",
+    "P": 100,
+    "combo": [
+      2
+    ],
+    "settings": {
+      "pricePerLitre": 3.56,
+      "kioskRate": 0.23,
+      "vouchers": [
+        {
+          "value": 4,
+          "minSpend": 50,
+          "qty": 2
+        }
+      ],
+      "card": {
+        "enabled": false,
+        "type": "fixed",
+        "amount": 3,
+        "minFinalSpend": 50,
+        "cap": null
+      },
+      "maxLitres": 45,
+      "order": "vouchers_first",
+      "minSpendBasis": "gross"
+    },
+    "expected": {
+      "eligible": true,
+      "voucherTotal": 8,
+      "kioskDiscount": 21.16,
+      "beforeCard": 70.84,
+      "cardApplied": false,
+      "cardDiscount": 0,
+      "final": 70.84
+    }
+  }
+]

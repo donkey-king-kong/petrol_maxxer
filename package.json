@@ -1,0 +1,8 @@
+{
+  "name": "petrol_maxxer",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test tests/js/*.test.js"
+  }
+}

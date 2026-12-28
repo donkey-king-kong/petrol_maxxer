@@ -1,0 +1,7 @@
+GROSS            100.00
+COUPON            -8.00
+DISCOUNTS        -21.16
+TOTAL             70.84
+CARD DISC          3.00
+FINAL             67.84
+28.090 LTR
