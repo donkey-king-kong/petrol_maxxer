@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>petrol_maxxer</title>
-<meta name="theme-color" content="#ffd21f">
+<meta name="theme-color" content="#0b5c73">
 <script>
   // Before first paint, so a saved dark theme does not flash white.
   try { if (localStorage.getItem('petrol_maxxer.theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (error) { /* storage blocked: light */ }
@@ -13,160 +13,179 @@
 <style>
   :root {
     color-scheme: light;
-    --bg: #fff; --surface: #fff; --field: #fff; --subtle: #f3f3f3;
-    --text: #161616; --muted: #5c5c5c; --line: #dcdcdc; --field-line: #8a8a8a;
-    --accent: #161616; --on-accent: #fff; --focus: #1d5fd6;
-    --mark: #ffd21f; --on-mark: #161616; --on-mark-muted: #463a00; --mark-line: #0000002e;
+    --bg: #f2f4f6; --surface: #fff; --field: #fff; --subtle: #eaf3f6;
+    --text: #17212b; --muted: #566370; --line: #dde2e7; --field-line: #87929d;
+    --accent: #0b5c73; --on-accent: #fff; --focus: #1d5fd6;
+    --tint: #dcecf1; --tint-line: #b5d1da; --tint-muted: #3a5966;
     --bad: #b3261e; --warn-bg: #fff2d1; --warn-text: #664700; --warn-icon: #8a6000;
-    --radius: 4px; --control: 44px;
+    --radius: 6px; --panel: 10px; --control: 44px;
   }
   :root[data-theme=dark] {
     color-scheme: dark;
-    --bg: #292a2d; --surface: #292a2d; --field: #333538; --subtle: #36383c;
-    --text: #f3f3f1; --muted: #bcbec2; --line: #484a4f; --field-line: #8b8e95;
-    --accent: #f3f3f1; --on-accent: #1d1e20; --focus: #8ab4ff;
-    --mark: #f7c948;
+    --bg: #20262c; --surface: #2a3138; --field: #232a30; --subtle: #2f414a;
+    --text: #f0f3f5; --muted: #b0bac3; --line: #3d464f; --field-line: #82909c;
+    --accent: #86cde0; --on-accent: #0c2a33; --focus: #8ab4ff;
+    --tint: #22485a; --tint-line: #3b6577; --tint-muted: #bcd8e2;
     --bad: #ff9d94; --warn-bg: #443917; --warn-text: #ffdf8c; --warn-icon: #ffd978;
   }
   * { box-sizing: border-box; }
   html { scroll-padding-top: 64px; accent-color: var(--accent); caret-color: var(--accent); scrollbar-color: var(--field-line) var(--bg); }
-  ::selection { background: var(--mark); color: var(--on-mark); }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
-  main { max-width: 1080px; margin: 0 auto; padding: 0 16px calc(32px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); }
-  main > div { min-width: 0; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+
+  .bar { background: var(--surface); border-bottom: 1px solid var(--line); }
+  .bar > div { max-width: 1200px; margin: 0 auto; padding: 4px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 12px 12px calc(32px + env(safe-area-inset-bottom)); display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  .col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel); min-width: 0; }
+  .panel > section, .panel > form > section { padding: 20px 16px; }
+  .panel > * + *, .panel > form > * + * { border-top: 1px solid var(--line); }
   @media (min-width: 900px) {
-    main { column-gap: 56px; padding-inline: 24px; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
-    main > header, .hero { grid-column: 1 / -1; }
-    .col-inputs { grid-column: 1; grid-row: 3; }
-    .col-results { grid-column: 2; grid-row: 3 / span 2; }
-    .col-tools { grid-column: 1; grid-row: 4; }
-    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+    .bar > div { padding-inline: 24px; }
+    main { gap: 20px; padding: 20px 24px 40px; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .col { gap: 20px; }
+    .result { grid-column: 2; }
+    .col-inputs { grid-column: 1; grid-row: 1 / span 2; }
+    .col-results { grid-column: 2; }
+    .panel > section, .panel > form > section { padding: 20px 24px; }
+    .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .panel.pair > * + * { border-top: 0; border-left: 1px solid var(--line); }
   }
-  h1 { font-size: 1rem; font-weight: 700; margin: 0; }
-  h2 { font-size: 1.05rem; line-height: 1.3; margin: 0 0 12px; text-wrap: balance; }
-  h2:not(:first-child) { margin-top: 28px; }
-  h3 { font-size: .95rem; margin: 16px 0 8px; }
-  section, details.card { border-top: 1px solid var(--line); padding: 24px 0; }
-  details.card { padding: 16px 0; }
-  .col-inputs section:first-child { border-top: 0; }
-  @media (min-width: 900px) { .col-results > section:first-child { border-top: 0; } }
-  details.card > summary { font-weight: 600; cursor: pointer; min-height: var(--control); margin: -10px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: ""; width: 8px; height: 8px; flex: none; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .18s ease-out; }
-  details[open] > summary::after { transform: rotate(225deg); }
-  details.card[open] > summary { margin-bottom: 8px; }
+
+  h1 { font-size: 1rem; font-weight: 600; margin: 0; }
+  h2 { font-size: 1rem; font-weight: 600; line-height: 1.3; margin: 0 0 12px; text-wrap: balance; }
+  h2:not(:first-child) { margin-top: 32px; }
   p { margin: 8px 0; }
-  a { color: inherit; text-underline-offset: 3px; }
+  a { color: var(--accent); text-underline-offset: 3px; }
   .muted { color: var(--muted); font-size: .875rem; }
-  .warn { background: var(--warn-bg); color: var(--warn-text); border-radius: var(--radius); padding: 10px 12px; font-size: .9rem; display: flex; gap: 8px; align-items: flex-start; }
-  .note { color: var(--muted); font-size: .875rem; display: flex; gap: 8px; align-items: flex-start; }
+  .warn { background: var(--warn-bg); color: var(--warn-text); border-radius: var(--radius); padding: 8px 12px; font-size: .875rem; display: flex; gap: 8px; align-items: flex-start; }
+  .note { color: var(--muted); font-size: .875rem; display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; }
   .note .icon { color: var(--warn-icon); margin-top: 1px; }
   .bad, .error { color: var(--bad); }
   .error { display: block; font-size: .8rem; }
   .error:empty { display: none; }
-  [hidden] { display: none !important; }
   .icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  .hero { background: var(--mark); color: var(--on-mark); border: 0; margin-inline: -16px; padding: 20px 16px; }
+  .result { background: var(--tint); border: 1px solid var(--tint-line); border-radius: var(--panel); padding: 20px 16px; }
+  #headline { margin: 0; font-size: 1.125rem; font-weight: 500; line-height: 1.4; }
+  #headline .lead { display: block; font-size: clamp(2.5rem, 12vw, 3.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -.025em; }
+  #figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--tint-line); }
+  #figures dt { color: var(--tint-muted); font-size: .875rem; }
+  #figures dd { margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
+  #figures dd small { color: var(--tint-muted); font-size: .875rem; font-weight: 500; }
+  #explanation:empty { display: none; }
+  #explain { margin-top: 16px; }
   @media (min-width: 900px) {
-    .hero { margin: 0; padding: 28px 32px; border-radius: var(--radius); display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
-    .hero > * { grid-column: 1 / -1; }
-    .hero > #headline { grid-column: 1; }
-    .hero > #explain { grid-column: 2; grid-row: 1; align-self: center; }
+    .result { padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
+    .result > * { grid-column: 1 / -1; }
+    .result > #headline { grid-column: 1; }
+    .result > #explain { grid-column: 2; grid-row: 1; align-self: start; margin: 0; }
+    #figures { grid-template-columns: repeat(4, auto); justify-content: space-between; }
+    #figures dd { font-size: 1.5rem; }
   }
-  .hero .warn { background: var(--on-mark); color: #fff; }
-  .hero .muted { color: var(--on-mark-muted); }
-  #headline { margin: 0; font-size: 1.15rem; font-weight: 600; line-height: 1.4; }
-  #headline .lead { display: block; font-size: clamp(2.75rem, 13vw, 5rem); font-weight: 800; line-height: 1.05; letter-spacing: -.03em; margin-bottom: 8px; }
-  #subline { border-top: 1px solid var(--mark-line); padding-top: 8px; margin-top: 12px; }
-  #subline:empty, #explanation:empty { display: none; }
-  button#theme { border: 0; padding-inline: 8px; font-size: .9rem; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; margin-right: -8px; }
-  .hero button.plain { color: var(--on-mark); border-color: var(--on-mark-muted); }
 
   label { display: block; font-size: .875rem; color: var(--muted); }
   input, select, textarea, button { font: inherit; color: var(--text); }
-  input, select, textarea { width: 100%; min-height: var(--control); background: var(--field); border: 1px solid var(--field-line); border-radius: var(--radius); padding: 8px 10px; margin-top: 4px; }
+  input, select, textarea { width: 100%; min-height: var(--control); background: var(--field); border: 1px solid var(--field-line); border-radius: var(--radius); padding: 8px 12px; margin-top: 4px; }
+  input:hover, select:hover, textarea:hover { border-color: var(--text); }
   textarea { resize: vertical; }
-  input[type=checkbox] { width: 22px; height: 22px; min-height: 0; margin: 0; accent-color: var(--accent); }
-  label.toggle { display: flex; align-items: center; gap: 10px; min-height: var(--control); margin: -10px 0; font-size: inherit; color: inherit; cursor: pointer; }
-  [aria-invalid=true] { border-color: var(--bad); border-width: 2px; }
-  button { min-height: var(--control); min-width: var(--control); background: var(--accent); color: var(--on-accent); border: 1px solid transparent; border-radius: var(--radius); padding: 8px 16px; font-weight: 600; cursor: pointer; touch-action: manipulation; transition: filter .15s ease-out, transform .1s ease-out; }
-  button:hover:not(:disabled) { filter: brightness(1.12); }
-  button:active:not(:disabled) { transform: scale(.97); }
+  input[type=checkbox] { width: 20px; height: 20px; min-height: 0; margin: 0; }
+  label.toggle { display: flex; align-items: center; gap: 12px; min-height: var(--control); margin: -12px 0; font-size: inherit; color: inherit; cursor: pointer; }
+  [aria-invalid=true] { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
+  button { min-height: var(--control); min-width: var(--control); background: var(--accent); color: var(--on-accent); border: 1px solid transparent; border-radius: var(--radius); padding: 8px 16px; font-weight: 600; cursor: pointer; touch-action: manipulation; transition: background-color .15s, filter .15s; }
+  button:hover:not(:disabled) { filter: brightness(1.1); }
   button.plain { background: none; color: var(--accent); border-color: var(--field-line); }
+  button.plain:hover:not(:disabled) { background: var(--subtle); filter: none; }
+  .result button.plain { border-color: var(--tint-muted); }
+  .result button.plain:hover:not(:disabled) { background: var(--surface); }
   button:disabled { opacity: .5; cursor: default; }
+  #theme { border: 0; padding-inline: 8px; margin-right: -8px; font-size: .875rem; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-  .hero :focus-visible { outline-color: var(--on-mark); }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; margin-bottom: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
   .wide, #card-fields label:has(+ #cap-field[hidden]) { grid-column: 1 / -1; }
-  details.inline > summary { display: inline-flex; align-items: center; gap: 10px; min-height: var(--control); color: var(--accent); font-size: .9rem; font-weight: 600; cursor: pointer; list-style: none; }
-  details.inline > summary::after { border-color: currentColor; }
-  #card-fields { margin-top: 16px; }
-  .voucher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) var(--control); column-gap: 8px; margin-bottom: 10px; }
+  #card-fields, #reset { margin-top: 16px; }
+  .voucher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) var(--control); column-gap: 8px; margin-bottom: 12px; }
   .voucher label { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: end; }
+  .voucher input { padding-inline: 8px; }
   .voucher button { grid-column: 4; grid-row: 2; margin-top: 4px; padding: 0; display: grid; place-items: center; }
 
+  summary { min-height: var(--control); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; flex: none; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+  details[open] > summary::after { transform: rotate(225deg); }
+  details.row { padding: 4px 16px; }
+  details.row[open] { padding-bottom: 20px; }
+  @media (min-width: 900px) { details.row { padding-inline: 24px; } }
+  details.inline { margin-top: 8px; }
+  details.inline > summary { color: var(--accent); font-size: .875rem; }
+  #price-info { display: flex; flex-wrap: wrap; gap: 0 16px; }
+
   .table-wrap { container-type: inline-size; }
-  table { border-collapse: collapse; width: 100%; font-size: .85rem; }
-  th, td { text-align: right; padding: 4px 3px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; font-size: .875rem; }
+  th { color: var(--muted); font-weight: 500; }
+  th, td { text-align: right; padding: 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
   th:first-child, td:first-child { text-align: left; }
-  tr.chosen { background: var(--subtle); }
-  tr.best td { font-weight: 700; }
-  td button { padding: 4px 8px; display: inline-flex; align-items: center; gap: 6px; }
-  .badge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 2px; background: var(--mark); color: var(--on-mark); font-size: .75rem; font-weight: 700; }
-  @container (max-width: 560px) {
+  tbody tr { cursor: pointer; }
+  tbody tr:hover, tr.chosen { background: var(--subtle); }
+  tr.best td { font-weight: 600; }
+  td button.plain, td button.plain:hover:not(:disabled) { background: none; border: 0; padding: 0; justify-content: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+  .badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-size: .75rem; font-weight: 600; }
+  @container (max-width: 600px) {
     thead { display: none; }
     table, tbody { display: block; }
-    tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 8px; }
-    tr.chosen { border-color: var(--accent); }
+    tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; padding: 4px 8px 12px; border-bottom: 1px solid var(--line); }
+    tbody tr:last-child { border-bottom: 0; }
     td { display: flex; justify-content: space-between; gap: 8px; border: 0; padding: 2px 0; }
     td::before { content: attr(data-label); color: var(--muted); font-weight: 400; }
-    td:first-child { grid-column: 1 / -1; justify-content: flex-start; align-items: center; margin-bottom: 4px; }
+    td:first-child { grid-column: 1 / -1; justify-content: flex-start; align-items: center; }
     td:first-child::before { content: none; }
   }
 
-  .receipt { font: .9rem/1.9 ui-monospace, Menlo, monospace; }
-  .receipt div { display: flex; justify-content: space-between; gap: 12px; }
-  .receipt .total { border-top: 1px dashed var(--field-line); font-weight: 700; }
-  svg.chart { width: 100%; height: auto; display: block; touch-action: pan-y; border-radius: 8px; }
+  .receipt { font-size: .9375rem; }
+  .receipt div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+  .receipt div > :first-child { color: var(--muted); }
+  .receipt .total { border-top: 1px solid var(--line); font-weight: 600; }
+  .receipt .total > :first-child { color: inherit; }
+  .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+  .chart-head h2 { margin-bottom: 4px; }
+  #chart-readout { margin: 0; font-size: .875rem; font-weight: 600; min-height: 1.5em; }
+  svg.chart { width: 100%; height: auto; display: block; touch-action: pan-y; margin-top: 8px; }
   .chart text { fill: var(--muted); font-size: 12px; }
   .chart .grid-line { stroke: var(--line); }
-  .chart .series { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
-  .chart .optimum { fill: var(--mark); stroke: var(--text); stroke-width: 2.5; }
+  .chart .series { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+  .chart .optimum { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
   .chart .cursor-dot { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
-  .chart .cursor-line { stroke: var(--text); stroke-dasharray: 3 3; }
-  .chart .optimum-label { fill: var(--text); font-weight: 700; stroke: var(--surface); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
-  #chart-readout { font-size: .9rem; font-weight: 600; margin-bottom: 0; }
+  .chart .cursor-line { stroke: var(--field-line); }
+  .chart .optimum-label { fill: var(--text); font-weight: 600; stroke: var(--surface); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
   li::marker { color: var(--muted); }
   ul, ol { margin: 8px 0; padding-left: 20px; }
-  li { margin-bottom: 6px; }
+  li { margin-bottom: 8px; }
   ul.checks { list-style: none; padding: 0; }
   ul.checks li { display: flex; gap: 8px; align-items: flex-start; }
 
-  #mini { position: fixed; inset: 0 0 auto; z-index: 2; min-height: var(--control); border-radius: 0; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; background: var(--mark); color: var(--on-mark); }
-  #mini:active { transform: none; }
+  #mini { position: fixed; inset: 0 0 auto; z-index: 2; border-radius: 0; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <button type="button" id="mini" hidden></button>
+<header class="bar"><div>
+  <h1>petrol_maxxer</h1>
+  <button type="button" id="theme" class="plain"></button>
+</div></header>
 <main>
-  <header>
-    <h1>petrol_maxxer</h1>
-    <button type="button" id="theme" class="plain"></button>
-  </header>
-
-  <section class="hero" aria-live="polite">
+  <section class="result" aria-live="polite">
     <p id="headline">Calculating…</p>
-    <p id="subline" class="muted"></p>
+    <dl id="figures" hidden></dl>
     <p id="dead-zone" class="warn" hidden></p>
     <p id="explanation"></p>
     <button type="button" id="explain" class="plain" data-ai>Explain why</button>
   </section>
 
-  <div class="col-inputs">
+  <div class="col-inputs"><div class="panel">
   <form id="settings" autocomplete="off" novalidate>
     <section>
       <h2>Price and discounts</h2>
@@ -188,7 +207,7 @@
           </div>
           <p id="price-info" class="muted"></p>
         </div>
-        <p class="muted">SPC, Esso and Sinopec are not covered: type their price in above.</p>
+        <p class="muted">For SPC, Esso or Sinopec, type the price in above.</p>
         <p class="muted">Source: Shell and Caltex, compiled by
           <a href="https://numbers.sg/prices/petrol/" target="_blank" rel="noopener">Numbers.sg</a>,
           <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
@@ -209,7 +228,7 @@
       </div>
     </section>
 
-    <details class="card">
+    <details class="row">
       <summary>Calculation order</summary>
       <div class="grid">
         <label>Order<select data-key="order">
@@ -224,21 +243,35 @@
       <button type="button" id="reset" class="plain">Reset to defaults</button>
     </details>
   </form>
+  <details class="row">
+    <summary>Read a promo</summary>
+    <p class="muted" data-needs-server hidden>This needs the server.</p>
+    <label>Paste the promo text<textarea id="promo-text" rows="3" maxlength="5000"></textarea></label>
+    <p><button type="button" id="parse-promo" data-ai>Read promo</button></p>
+    <div id="promo-result"></div>
+  </details>
 
-  </div>
+  <details class="row">
+    <summary>Check a receipt</summary>
+    <p class="muted" data-needs-server hidden>This needs the server.</p>
+    <label>Paste the receipt text<textarea id="receipt-text" rows="7" maxlength="5000"></textarea></label>
+    <p class="muted">The text is sent to DeepSeek. Runs of 12 or more digits (such as card numbers) are masked first.</p>
+    <p><button type="button" id="check-receipt" data-ai>Check receipt</button></p>
+    <div id="receipt-result"></div>
+  </details>
+  </div></div>
 
-  <div class="col-results">
-  <section id="table-section">
+  <div class="col col-results">
+  <div class="panel" id="table-section"><section>
     <h2>Best fill for each voucher choice</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Vouchers</th><th>Pump</th><th>Coupons</th><th>Kiosk</th><th>Card</th><th>Pay</th><th>Litres</th><th>$/L</th><th>Saved</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
     <p id="dead-zones" class="note" hidden></p>
-    <p class="muted">Tap a voucher choice to see its receipt. A warning triangle means a voucher is used but the card minimum is missed.</p>
-  </section>
+  </section></div>
 
-  <div class="pair">
+  <div class="panel pair">
   <section id="breakdown-section">
     <h2 id="receipt-title">Receipt for this fill</h2>
     <div id="breakdown" class="receipt"></div>
@@ -251,33 +284,17 @@
   </section>
   </div>
 
-  <section id="chart-section">
-    <h2>Cost per litre by pump amount</h2>
-    <p class="muted">The cheapest voucher choice at each amount. The dot is the best fill.</p>
+  <div class="panel" id="chart-section"><section>
+    <div class="chart-head">
+      <h2>Cost per litre by pump amount</h2>
+      <p id="chart-readout" aria-live="polite"></p>
+    </div>
+    <p class="muted">The cheapest voucher choice at each amount.</p>
     <div id="chart"></div>
-    <p id="chart-readout" aria-live="polite"></p>
-  </section>
+  </section></div>
 
   </div>
 
-  <div class="col-tools">
-  <details class="card">
-    <summary>Read a promo (AI)</summary>
-    <p class="muted" data-needs-server hidden>This needs the server.</p>
-    <label>Paste the promo text<textarea id="promo-text" rows="3" maxlength="5000"></textarea></label>
-    <p><button type="button" id="parse-promo" data-ai>Read promo</button></p>
-    <div id="promo-result"></div>
-  </details>
-
-  <details class="card">
-    <summary>Check a receipt (AI)</summary>
-    <p class="muted" data-needs-server hidden>This needs the server.</p>
-    <label>Paste the receipt text<textarea id="receipt-text" rows="7" maxlength="5000"></textarea></label>
-    <p class="muted">The text is sent to DeepSeek. Runs of 12 or more digits (such as card numbers) are masked first.</p>
-    <p><button type="button" id="check-receipt" data-ai>Check receipt</button></p>
-    <div id="receipt-result"></div>
-  </details>
-  </div>
 </main>
 
 <script src="optimizer.js"></script>
@@ -402,7 +419,7 @@
       changed();
     });
     return el('div', { class: 'voucher' },
-      field('value', 'Value ($)', '0.01'), field('minSpend', 'Min spend ($)', '0.01'), field('qty', 'I have', '1'), remove);
+      field('value', 'Value ($)', '0.01'), field('minSpend', 'Min spend', '0.01'), field('qty', 'I have', '1'), remove);
   }
 
   function fillForm() {
@@ -438,16 +455,26 @@
   }
 
   function headlineFor(best) {
-    const rate = `$${best.costPerLitre.toFixed(3)}/L (${off(best.savingsRate)} off)`;
-    const using = best.vouchersUsed ? `using ${plural(best.vouchersUsed, 'voucher')}` : 'using no vouchers';
-    const line = (cls, text) => el('span', { class: cls }, text);
+    const lead = (text) => el('span', { class: 'lead' }, text);
     if (best.flat) {
-      const range = best.P < O.maxPump(settings) - 1e-9
-        ? `from ${money(best.flatFrom)} to ${money(best.P)}`
-        : `from ${money(best.flatFrom)}`;
-      return [line('', `Pump any amount ${range}: same rate, ${rate}`)];
+      const upTo = best.P < O.maxPump(settings) - 1e-9 ? ` to ${money(best.P)}` : '';
+      return [lead('Pump any amount '), `from ${money(best.flatFrom)}${upTo}, the rate is the same`];
     }
-    return [line('lead', `Pump ${money(best.P)} `), line('', `${using} → pay ${money(best.final)} → ${rate}`)];
+    const kinds = settings.vouchers.length > 1 && best.vouchersUsed ? ` (${comboLabel(best.combo)})` : '';
+    return [lead(`Pump ${money(best.P)} `),
+      best.vouchersUsed ? `using ${plural(best.vouchersUsed, 'voucher')}${kinds}` : 'using no vouchers'];
+  }
+
+  function renderFigures(best) {
+    const figure = (name, value, extra) => el('div', null, el('dt', null, name),
+      el('dd', null, value, extra ? el('small', null, ` ${extra}`) : null));
+    const rate = figure('Cost per litre', '$' + best.costPerLitre.toFixed(3));
+    $('figures').replaceChildren(...(best.flat
+      ? [rate, figure('Saved', off(best.savingsRate))]
+      : [figure('Pay', money(best.final)), rate,
+        figure('Saved', money(best.gross - best.final), off(best.savingsRate)),
+        figure('Litres', best.litres.toFixed(3))]));
+    $('figures').hidden = false;
   }
 
   function renderReceipt(r) {
@@ -475,18 +502,19 @@
       const selected = key === (chosen ?? comboKey(best.combo));
       const pick = el('button', { type: 'button', class: 'plain', 'aria-pressed': String(selected), 'data-combo': key },
         r.deadZone ? icon('warning') : null, comboLabel(r.combo), r.deadZone ? hidden('card minimum missed') : null);
-      pick.addEventListener('click', () => {
+      const row = el('tr', { class: [r === best ? 'best' : '', selected ? 'chosen' : ''].join(' ').trim() });
+      row.addEventListener('click', () => { // the whole row selects; the button gives keyboard access
         chosen = key;
         renderTable();
         renderChosen();
         $('rows').querySelector(`[data-combo="${key}"]`).focus({ preventScroll: true });
       });
-      const classes = [r === best ? 'best' : '', selected ? 'chosen' : ''].join(' ').trim();
       const values = [money(r.P), money(r.voucherTotal), money(r.kioskDiscount), money(r.cardDiscount), money(r.final),
         r.litres.toFixed(3), '$' + r.costPerLitre.toFixed(3), off(r.savingsRate)];
-      return el('tr', { class: classes },
+      row.append(
         el('td', null, pick, r === best ? el('span', { class: 'badge' }, 'Best') : null),
         ...values.map((v, i) => el('td', { 'data-label': COLUMNS[i] }, v)));
+      return row;
     }));
   }
 
@@ -526,13 +554,11 @@
     return { list, step };
   }
 
-  const CHART_HINT = 'Tap the chart, or focus it and use the arrow keys, to read other amounts.';
-
   function renderChart(best) {
     const points = O.chartSeries(settings);
-    if ($('chart-readout').textContent !== CHART_HINT) $('chart-readout').textContent = CHART_HINT;
+    $('chart-readout').textContent = '';
     if (points.length < 2) return $('chart').replaceChildren();
-    const W = Math.max(280, $('chart').clientWidth), H = 280, left = 48, right = 12, top = 30, bottom = 44;
+    const W = Math.max(280, $('chart').clientWidth), H = 280, left = 48, right = 12, top = 12, bottom = 44;
     const x0 = points[0].P;
     const x1 = points[points.length - 1].P;
     const values = points.map((p) => p.costPerLitre);
@@ -546,7 +572,7 @@
 
     const chart = svg('svg', {
       class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: '0',
-      'aria-label': `Cost per litre against pump amount. Lowest is $${best.costPerLitre.toFixed(3)} at ${money(best.P)}.`,
+      'aria-label': `Cost per litre against pump amount. Lowest is $${best.costPerLitre.toFixed(3)} at ${money(best.P)}. Use the arrow keys to read other amounts.`,
     });
     const down = ticks(y0, y1, 5);
     const digits = Math.max(2, Math.ceil(-Math.log10(down.step) - 1e-9));
@@ -558,7 +584,6 @@
     for (const P of across.list) {
       chart.append(svg('text', { x: Math.min(x(P), W - 20), y: H - 26, 'text-anchor': 'middle' }, '$' + +P.toFixed(2)));
     }
-    chart.append(svg('text', { x: 4, y: 12 }, 'Cost per litre'));
     chart.append(svg('text', { x: W - right, y: H - 6, 'text-anchor': 'end' }, 'Pump amount'));
     chart.append(svg('path', {
       class: 'series',
@@ -604,7 +629,7 @@
     const nodes = [];
     if (plan.visits.length) {
       nodes.push(el('ol', null, ...plan.visits.map((v) =>
-        el('li', null, `Pump ${money(v.P)} with ${comboLabel(v.combo)} → pay ${money(v.final)} (save ${money(v.gross - v.final)})`))));
+        el('li', null, `Pump ${money(v.P)} with ${comboLabel(v.combo)}, pay ${money(v.final)} (save ${money(v.gross - v.final)})`))));
       nodes.push(el('p', null, `${plural(plan.visits.length, 'visit')}, total saved ${money(plan.totalSaved)}.`));
     } else {
       nodes.push(el('p', null, plan.tooMany ? 'Too many voucher combinations to plan.' : 'No visit uses a voucher profitably.'));
@@ -623,7 +648,7 @@
 
     for (const id of ['breakdown-section', 'table-section', 'chart-section', 'plan-section']) $(id).hidden = !best;
     $('explain').hidden = !best || fromFile; // the explanation needs the server
-    $('subline').textContent = '';
+    $('figures').hidden = true;
     $('dead-zone').hidden = true;
 
     if (!best) {
@@ -636,10 +661,8 @@
     $('headline').replaceChildren(...headlineFor(best));
     $('mini').textContent = best.flat
       ? `Any amount: $${best.costPerLitre.toFixed(3)}/L`
-      : `Pump ${money(best.P)} → pay ${money(best.final)}`;
-    $('subline').textContent = `${best.litres.toFixed(3)} L`
-      + (best.vouchersUsed ? ` · ${comboLabel(best.combo)}` : '')
-      + (best.flat ? ` · e.g. ${money(best.P)} → pay ${money(best.final)}` : '');
+      : `Pump ${money(best.P)}, pay ${money(best.final)}`;
+    renderFigures(best);
     renderDeadZone(best);
     renderChosen();
     renderTable();
@@ -725,7 +748,7 @@
       const rows = prices.prices.filter((p) => p.grade === grade);
       return {
         price: average.average_price_per_litre,
-        info: rows.map((p) => `${p.brand} price last changed ${day(p.as_of_date)}`).join(' · '),
+        info: rows.map((p) => `${p.brand} price last changed ${day(p.as_of_date)}`).join(', '),
       };
     }
     const row = prices.prices.find((p) => p.grade === grade && p.brand === $('brand').value);
@@ -734,7 +757,7 @@
 
   function showPrice() {
     const { price, info } = selectedPrice();
-    $('price-info').textContent = `$${price}/L · ${info} · Checked ${day(prices.fetched_at)}`;
+    $('price-info').replaceChildren(...[`$${price}/L`, info, `Checked ${day(prices.fetched_at)}`].map((text) => el('span', null, text)));
   }
 
   function showBrands() {
