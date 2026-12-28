@@ -1,7 +1,7 @@
 """DeepSeek chat client: timeout, one retry, usage logging, reply validation."""
 
 import logging
-from typing import Callable, TypeVar
+from typing import TypeVar
 
 import httpx
 from pydantic import BaseModel
@@ -12,7 +12,7 @@ TIMEOUT_SECONDS = 15
 ATTEMPTS = 2
 NO_RETRY = {401: "DeepSeek rejected the API key", 402: "The DeepSeek account has no balance"}
 
-T = TypeVar("T")
+T = TypeVar("T", bound=BaseModel)
 
 
 class NotConfigured(Exception):
@@ -30,20 +30,19 @@ class DeepSeekClient:
         self._model = model
         self._transport = transport
 
-    def ask(self, system: str, user: str, parse: Callable[[str], T], json_mode: bool = True) -> T:
-        """Return parse(reply). A ValueError from parse counts as a failed attempt."""
+    def ask_json(self, system: str, user: str | list[dict], shape: type[T]) -> T:
+        """Return the reply parsed into shape. An unusable reply counts as a failed attempt."""
         body = {
             "model": self._model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "thinking": {"type": "disabled"},
+            "response_format": {"type": "json_object"},
         }
-        if json_mode:
-            body["response_format"] = {"type": "json_object"}
 
         problem = "DeepSeek request failed"
         for attempt in range(1, ATTEMPTS + 1):
             try:
-                return parse(self._post(body))
+                return shape.model_validate_json(self._post(body))
             except httpx.TimeoutException:
                 problem = "DeepSeek took too long to reply"
             except httpx.HTTPStatusError as error:
@@ -57,9 +56,6 @@ class DeepSeekClient:
                 problem = "DeepSeek sent an unusable reply"
             log.warning("DeepSeek attempt %d failed: %s", attempt, problem)
         raise DeepSeekError(problem)
-
-    def ask_json(self, system: str, user: str, shape: type[BaseModel]):
-        return self.ask(system, user, shape.model_validate_json)
 
     def _post(self, body: dict) -> str:
         with httpx.Client(timeout=TIMEOUT_SECONDS, transport=self._transport) as http:

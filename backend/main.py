@@ -1,24 +1,20 @@
 """FastAPI app: the /api routes, then the static frontend."""
 
-from typing import Annotated
-
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from backend.config import ROOT, load_config
 from backend.deepseek import DeepSeekClient, DeepSeekError, NotConfigured
-from backend.explain import explain
 from backend.prices import PriceError, get_prices
-from backend.promo import parse_promo
-from backend.receipt import ReceiptError, Settings, check_receipt, extract
+from backend.receipt import Extracted, ImageError, read_receipt
 
 app = FastAPI(title="petrol_maxxer")
 
 
-class PastedText(BaseModel):
-    text: str = Field(min_length=1, max_length=5000)
+class Upload(BaseModel):
+    image: str  # a data URL; checked in receipt.check_image
 
 
 def get_client() -> DeepSeekClient:
@@ -28,21 +24,9 @@ def get_client() -> DeepSeekClient:
     return DeepSeekClient(config.api_key, config.base_url, config.model)
 
 
-class PastedReceipt(PastedText):
-    settings: Settings
-
-
-class Result(BaseModel):
-    """The optimiser's result, already formatted for display."""
-
-    facts: dict[Annotated[str, Field(max_length=60)], Annotated[str, Field(max_length=100)]] = Field(
-        min_length=1, max_length=20
-    )
-
-
 @app.exception_handler(NotConfigured)
 def not_configured(request: Request, error: NotConfigured):
-    detail = "AI features are off: add DEEPSEEK_API_KEY to .env. The calculator works without it."
+    detail = "Image reading is off: add DEEPSEEK_API_KEY to .env, or enter the numbers manually."
     return JSONResponse({"detail": detail}, status_code=503)
 
 
@@ -56,34 +40,19 @@ def no_prices(request: Request, error: PriceError):
     return JSONResponse({"detail": str(error)}, status_code=502)
 
 
-@app.exception_handler(ReceiptError)
-def unreadable_receipt(request: Request, error: ReceiptError):
-    return JSONResponse({"detail": str(error)}, status_code=422)
+@app.exception_handler(ImageError)
+def bad_image(request: Request, error: ImageError):
+    return JSONResponse({"detail": str(error)}, status_code=error.status)
 
 
 @app.get("/api/prices")
 def api_prices():
-    # Works without a key: DeepSeek is only the fallback for a changed file layout.
-    try:
-        client = get_client()
-    except NotConfigured:
-        client = None
-    return get_prices(client)
+    return get_prices()
 
 
-@app.post("/api/parse-promo")
-def api_parse_promo(body: PastedText, client: DeepSeekClient = Depends(get_client)):
-    return parse_promo(body.text, client)
-
-
-@app.post("/api/parse-receipt")
-def api_parse_receipt(body: PastedReceipt, client: DeepSeekClient = Depends(get_client)):
-    return check_receipt(extract(body.text, client), body.settings.model_dump())
-
-
-@app.post("/api/explain")
-def api_explain(body: Result, client: DeepSeekClient = Depends(get_client)):
-    return {"explanation": explain(body.facts, client)}
+@app.post("/api/read-receipt")
+def api_read_receipt(body: Upload, client: DeepSeekClient = Depends(get_client)) -> Extracted:
+    return read_receipt(body.image, client)
 
 
 # Only frontend/ is served. Keep this last so it does not shadow /api.

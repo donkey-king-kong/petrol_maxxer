@@ -1,90 +1,83 @@
-import json
-from pathlib import Path
+import base64
 
 import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app, get_client
-from backend.receipt import check_receipt, compute_fill, extract, mask_long_digits
+from backend.receipt import MAX_IMAGE_BYTES, ImageError, check_image, read_receipt
 from conftest import FakeDeepSeek
 
-FIXTURES = Path(__file__).parent.parent / "fixtures"
-CASES = json.loads((FIXTURES / "fill_cases.json").read_text())
-TEXT = (FIXTURES / "spc-receipt.txt").read_text()
-SETTINGS = CASES[0]["settings"]
 REPLY = {
     "gross": 100.00, "coupon_total": -8.00, "kiosk_discount": -21.16, "total_before_card": 70.84,
-    "card_discount": 3.00, "final_total": 67.84, "litres": 28.090,
+    "card_discount": 3.00, "final_total": 67.84, "litres": 28.090, "brand": "SPC", "grade": 95, "date": None,
 }
+JPEG = b"\xff\xd8\xff\xe0 not a real photo"
+PNG = b"\x89PNG\r\n\x1a\n rest"
 
 
-def run(reply=REPLY, text=TEXT, settings=SETTINGS):
-    return check_receipt(extract(text, FakeDeepSeek(reply)), settings)
+def url(data=JPEG, mime="image/jpeg"):
+    return f"data:{mime};base64,{base64.b64encode(data).decode()}"
 
 
-@pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
-def test_shared_fill_cases(case):
-    got = compute_fill(case["P"], case["combo"], case["settings"])
-    assert got["eligible"] == case["expected"]["eligible"]
-    if not case["expected"]["eligible"]:
-        return
-    for key, value in case["expected"].items():
-        assert got[key] == pytest.approx(value, abs=1e-6), key
-
-
-def test_receipt_matches_default_settings():
-    result = run()
-    assert result["all_ok"] is True
-    assert result["combo"] == [2]
-    assert result["order_note"] is None
-    assert len(result["checks"]) == 7
-    kiosk = next(c for c in result["checks"] if c["field"] == "kiosk_discount")
-    assert kiosk["explanation"] == "23% × (100.00 − 8.00)"
-
-
-def test_wrong_order_is_pointed_out():
-    result = run(settings={**SETTINGS, "order": "kiosk_first"})
-    assert result["all_ok"] is False
-    assert "Vouchers → Kiosk % → Card" in result["order_note"]
-
-
-def test_unknown_coupon_total_is_flagged_but_other_lines_still_checked():
-    settings = {**SETTINGS, "vouchers": [{"value": 5, "minSpend": 50, "qty": 2}]}
-    result = run(settings=settings)
-    by_field = {c["field"]: c["ok"] for c in result["checks"]}
-    assert by_field["coupon_total"] is False
-    assert by_field["kiosk_discount"] is True
-    assert result["combo"] is None
-
-
-def test_numbers_not_on_the_receipt_are_dropped():
-    got = extract(TEXT, FakeDeepSeek({**REPLY, "final_total": 12.34, "litres": None}))
-    assert got.final_total is None
-    assert got.coupon_total == 8
-
-
-def test_long_digit_runs_are_masked_before_sending():
-    text = TEXT + "CARD 4111 1111 1111 1111\nREF 123456-789012\n"
+def test_sends_the_image_as_a_content_part_with_json_output():
     client = FakeDeepSeek(REPLY)
-    extract(text, client)
-    sent = client.requests[0]["messages"][1]["content"]
-    assert "4111" not in sent and "789012" not in sent
-    assert "-8.00" in sent and "67.84" in sent
-    assert mask_long_digits("100.00   -8.00  -21.16") == "100.00   -8.00  -21.16"
+    got = read_receipt(url(), client)
+    body = client.requests[0]
+    assert body["messages"][1]["content"] == [{"type": "image_url", "image_url": {"url": url()}}]
+    assert body["response_format"] == {"type": "json_object"}
+    assert body["thinking"] == {"type": "disabled"}
+    assert "Never calculate" in body["messages"][0]["content"]
+    assert (got.coupon_total, got.kiosk_discount, got.grade) == (8, 21.16, "95")
 
 
-def test_route():
+def test_missing_zero_and_blank_values_are_null():
+    got = read_receipt(url(), FakeDeepSeek({"gross": 0, "litres": None, "brand": "  "}))
+    assert set(got.model_dump().values()) == {None}
+
+
+@pytest.mark.parametrize("image", [url(), url(PNG, "image/png")])
+def test_accepts_png_and_jpeg(image):
+    assert check_image(image) == image
+
+
+@pytest.mark.parametrize("image", [
+    "", "hello", "https://example.com/a.jpg",
+    url(b"GIF89a", "image/gif"),
+    url(PNG, "image/jpeg"),  # the signature does not match the type
+    url(b"plain text"),
+    "data:image/jpeg;base64,@@@@",
+])
+def test_rejects_anything_else(image):
+    with pytest.raises(ImageError) as error:
+        check_image(image)
+    assert error.value.status == 422
+
+
+@pytest.mark.parametrize("extra", [1, 1000])
+def test_rejects_more_than_8_mb(extra):
+    with pytest.raises(ImageError) as error:
+        check_image(url(b"\xff\xd8\xff".ljust(MAX_IMAGE_BYTES + extra, b"0")))
+    assert error.value.status == 413
+
+
+def test_accepts_exactly_8_mb():
+    check_image(url(b"\xff\xd8\xff".ljust(MAX_IMAGE_BYTES, b"0")))
+
+
+def test_route(caplog):
     web = TestClient(app)
-    body = {"text": TEXT, "settings": SETTINGS}
-    assert web.post("/api/parse-receipt", json=body).status_code == 503
+    body = {"image": url()}
+    no_key = web.post("/api/read-receipt", json=body)
+    assert no_key.status_code == 503
+    assert "manually" in no_key.json()["detail"]
 
     try:
         app.dependency_overrides[get_client] = lambda: FakeDeepSeek(REPLY)
-        assert web.post("/api/parse-receipt", json=body).json()["all_ok"] is True
+        assert web.post("/api/read-receipt", json=body).json()["final_total"] == 67.84
+        assert web.post("/api/read-receipt", json={"image": "data:text/plain;base64,aGk="}).status_code == 422
 
-        app.dependency_overrides[get_client] = lambda: FakeDeepSeek({})
-        no_gross = web.post("/api/parse-receipt", json=body)
-        assert no_gross.status_code == 422
-        assert "gross" in no_gross.json()["detail"]
+        app.dependency_overrides[get_client] = lambda: FakeDeepSeek("nope", "nope")
+        assert web.post("/api/read-receipt", json=body).status_code == 502
     finally:
         app.dependency_overrides.clear()
+    assert url().split(",")[1] not in caplog.text
