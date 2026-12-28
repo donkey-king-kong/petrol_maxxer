@@ -1,5 +1,7 @@
 """FastAPI app: the /api routes, then the static frontend."""
 
+from typing import Annotated
+
 from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -7,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from backend.config import ROOT, load_config
 from backend.deepseek import DeepSeekClient, DeepSeekError, NotConfigured
+from backend.explain import explain
 from backend.prices import PriceError, get_prices
 from backend.promo import parse_promo
 from backend.receipt import ReceiptError, Settings, check_receipt, extract
@@ -27,6 +30,14 @@ def get_client() -> DeepSeekClient:
 
 class PastedReceipt(PastedText):
     settings: Settings
+
+
+class Result(BaseModel):
+    """The optimiser's result, already formatted for display."""
+
+    facts: dict[Annotated[str, Field(max_length=60)], Annotated[str, Field(max_length=100)]] = Field(
+        min_length=1, max_length=20
+    )
 
 
 @app.exception_handler(NotConfigured)
@@ -68,6 +79,11 @@ def api_parse_promo(body: PastedText, client: DeepSeekClient = Depends(get_clien
 @app.post("/api/parse-receipt")
 def api_parse_receipt(body: PastedReceipt, client: DeepSeekClient = Depends(get_client)):
     return check_receipt(extract(body.text, client), body.settings.model_dump())
+
+
+@app.post("/api/explain")
+def api_explain(body: Result, client: DeepSeekClient = Depends(get_client)):
+    return {"explanation": explain(body.facts, client)}
 
 
 # Only frontend/ is served. Keep this last so it does not shadow /api.
