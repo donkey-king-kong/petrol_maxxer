@@ -9,6 +9,7 @@ from backend.config import ROOT, load_config
 from backend.deepseek import DeepSeekClient, DeepSeekError, NotConfigured
 from backend.prices import PriceError, get_prices
 from backend.promo import parse_promo
+from backend.receipt import ReceiptError, Settings, check_receipt, extract
 
 app = FastAPI(title="petrol_maxxer")
 
@@ -22,6 +23,10 @@ def get_client() -> DeepSeekClient:
     if not config.api_key:
         raise NotConfigured
     return DeepSeekClient(config.api_key, config.base_url, config.model)
+
+
+class PastedReceipt(PastedText):
+    settings: Settings
 
 
 @app.exception_handler(NotConfigured)
@@ -40,6 +45,11 @@ def no_prices(request: Request, error: PriceError):
     return JSONResponse({"detail": str(error)}, status_code=502)
 
 
+@app.exception_handler(ReceiptError)
+def unreadable_receipt(request: Request, error: ReceiptError):
+    return JSONResponse({"detail": str(error)}, status_code=422)
+
+
 @app.get("/api/prices")
 def api_prices():
     # Works without a key: DeepSeek is only the fallback for a changed file layout.
@@ -53,6 +63,11 @@ def api_prices():
 @app.post("/api/parse-promo")
 def api_parse_promo(body: PastedText, client: DeepSeekClient = Depends(get_client)):
     return parse_promo(body.text, client)
+
+
+@app.post("/api/parse-receipt")
+def api_parse_receipt(body: PastedReceipt, client: DeepSeekClient = Depends(get_client)):
+    return check_receipt(extract(body.text, client), body.settings.model_dump())
 
 
 # Only frontend/ is served. Keep this last so it does not shadow /api.
