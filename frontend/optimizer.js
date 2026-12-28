@@ -132,8 +132,7 @@
   }
 
   // Voucher combinations whose minimum spend fits in the tank, or null if there are too many.
-  function feasibleCombos(s) {
-    const top = maxPump(s);
+  function feasibleCombos(s, top = maxPump(s)) {
     const reach = s.minSpendBasis === 'after_kiosk' ? (1 - s.kioskRate) * top : top;
     const combos = [];
     const combo = [];
@@ -150,6 +149,14 @@
       return true;
     }
     return walk(0, 0) ? combos : null;
+  }
+
+  // Every voucher combination usable at one pump amount, or null if there are too many.
+  function eligibleFills(P, s) {
+    const combos = feasibleCombos(s, P);
+    return combos && combos
+      .map((combo) => ({ ...computeFill(P, combo, s), combo, vouchersUsed: vouchersUsed(combo) }))
+      .filter((fill) => fill.eligible);
   }
 
   // Higher savings rate, then fewer vouchers, then the larger fill.
@@ -270,6 +277,7 @@
   const Optimizer = {
     MAX_COMBOS,
     computeFill,
+    eligibleFills,
     maxPump,
     closedFormValid,
     bestByBruteForce,

@@ -260,3 +260,12 @@ test('dead zone range is where a voucher is used but the card minimum is missed'
   assert.equal(O.deadZoneRange([0], settings()), null);
   assert.equal(O.deadZoneRange([1], settings({ card: { enabled: false } })), null);
 });
+
+test('eligible fills lists every combination usable at one amount, tank size aside', () => {
+  const s = settings({ maxLitres: 1 });
+  assert.deepEqual(O.eligibleFills(100, s).map((f) => f.combo), [[0], [1], [2]]);
+  assert.deepEqual(O.eligibleFills(60, s).map((f) => f.combo), [[0], [1]]);
+  near(O.eligibleFills(100, s)[2].final, 67.84);
+  const rows = [1, 2, 3, 4].map(() => ({ value: 1, minSpend: 1, qty: 10 }));
+  assert.equal(O.eligibleFills(100, settings({ vouchers: rows })), null);
+});
