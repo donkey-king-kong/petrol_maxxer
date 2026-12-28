@@ -19,6 +19,7 @@
     --tint: #dcecf1; --tint-line: #b5d1da; --tint-muted: #3a5966;
     --bad: #b3261e; --warn-bg: #fff2d1; --warn-text: #664700; --warn-icon: #8a6000;
     --radius: 6px; --panel: 10px; --control: 44px;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23566370' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
   }
   :root[data-theme=dark] {
     color-scheme: dark;
@@ -27,6 +28,7 @@
     --accent: #86cde0; --on-accent: #0c2a33; --focus: #8ab4ff;
     --tint: #22485a; --tint-line: #3b6577; --tint-muted: #bcd8e2;
     --bad: #ff9d94; --warn-bg: #443917; --warn-text: #ffdf8c; --warn-icon: #ffd978;
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b0bac3' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
   }
   * { box-sizing: border-box; }
   html { scroll-padding-top: 64px; accent-color: var(--accent); caret-color: var(--accent); scrollbar-color: var(--field-line) var(--bg); }
@@ -36,21 +38,22 @@
 
   .bar { background: var(--surface); border-bottom: 1px solid var(--line); }
   .bar > div { max-width: 1200px; margin: 0 auto; padding: 4px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  main { max-width: 1200px; margin: 0 auto; padding: 12px 12px calc(32px + env(safe-area-inset-bottom)); display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-  .col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+  main { max-width: 1200px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; align-content: start; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel); min-width: 0; }
   .panel > section, .panel > form > section { padding: 20px 16px; }
   .panel > * + *, .panel > form > * + * { border-top: 1px solid var(--line); }
   @media (min-width: 900px) {
     .bar > div { padding-inline: 24px; }
-    main { gap: 20px; padding: 20px 24px 40px; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    main { gap: 20px; padding: 20px 24px; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .col { gap: 20px; }
-    .result { grid-column: 2; }
+    .result { grid-column: 2; padding: 24px; }
     .col-inputs { grid-column: 1; grid-row: 1 / span 2; }
     .col-results { grid-column: 2; }
     .panel > section, .panel > form > section { padding: 20px 24px; }
     .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .panel.pair > * + * { border-top: 0; border-left: 1px solid var(--line); }
+    .pair:has(> [hidden]) { grid-template-columns: minmax(0, 1fr); }
   }
 
   h1 { font-size: 1rem; font-weight: 600; margin: 0; }
@@ -75,52 +78,71 @@
   #figures dt { color: var(--tint-muted); font-size: .875rem; }
   #figures dd { margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
   #figures dd small { color: var(--tint-muted); font-size: .875rem; font-weight: 500; }
-  #explanation:empty { display: none; }
-  #explain { margin-top: 16px; }
+  #basis, #example { font-size: .875rem; margin: 8px 0 0; color: var(--tint-muted); }
+  #example { color: var(--text); font-weight: 600; }
   @media (min-width: 900px) {
-    .result { padding: 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
-    .result > * { grid-column: 1 / -1; }
-    .result > #headline { grid-column: 1; }
-    .result > #explain { grid-column: 2; grid-row: 1; align-self: start; margin: 0; }
     #figures { grid-template-columns: repeat(4, auto); justify-content: space-between; }
     #figures dd { font-size: 1.5rem; }
   }
 
   label { display: block; font-size: .875rem; color: var(--muted); }
-  input, select, textarea, button { font: inherit; color: var(--text); }
-  input, select, textarea { width: 100%; min-height: var(--control); background: var(--field); border: 1px solid var(--field-line); border-radius: var(--radius); padding: 8px 12px; margin-top: 4px; }
-  input:hover, select:hover, textarea:hover { border-color: var(--text); }
-  textarea { resize: vertical; }
-  input[type=checkbox] { width: 20px; height: 20px; min-height: 0; margin: 0; }
+  input, select, button { font: inherit; color: var(--text); }
+  input, select { width: 100%; min-width: 0; min-height: var(--control); background-color: var(--field); border: 1px solid var(--field-line); border-radius: var(--radius); padding: 8px 12px; margin-top: 4px; }
+  input:hover, select:hover { border-color: var(--text); }
+  select { -webkit-appearance: none; appearance: none; padding-right: 36px; background-image: var(--chevron); background-repeat: no-repeat; background-position: right 14px center; text-overflow: ellipsis; cursor: pointer; }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; }
   label.toggle { display: flex; align-items: center; gap: 12px; min-height: var(--control); margin: -12px 0; font-size: inherit; color: inherit; cursor: pointer; }
   [aria-invalid=true] { border-color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
   button { min-height: var(--control); min-width: var(--control); background: var(--accent); color: var(--on-accent); border: 1px solid transparent; border-radius: var(--radius); padding: 8px 16px; font-weight: 600; cursor: pointer; touch-action: manipulation; transition: background-color .15s, filter .15s; }
   button:hover:not(:disabled) { filter: brightness(1.1); }
   button.plain { background: none; color: var(--accent); border-color: var(--field-line); }
   button.plain:hover:not(:disabled) { background: var(--subtle); filter: none; }
-  .result button.plain { border-color: var(--tint-muted); }
-  .result button.plain:hover:not(:disabled) { background: var(--surface); }
-  button:disabled { opacity: .5; cursor: default; }
-  #theme { border: 0; padding-inline: 8px; margin-right: -8px; font-size: .875rem; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+  button.quiet { background: none; color: var(--muted); border-color: transparent; font-weight: 500; font-size: .875rem; display: inline-flex; align-items: center; gap: 8px; padding-inline: 8px; }
+  button.quiet:hover:not(:disabled) { background: var(--subtle); color: var(--text); filter: none; }
+  button:disabled, button[aria-disabled=true] { opacity: .45; cursor: default; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  button.switch, button.switch:hover:not(:disabled) { background: none; border: 0; filter: none; color: var(--muted); font-size: .875rem; font-weight: 500; display: inline-flex; align-items: center; gap: 12px; padding: 0; }
+  button.switch:hover:not(:disabled) { color: var(--text); }
+  .track { width: 44px; height: 24px; border-radius: 12px; background: var(--field-line); padding: 3px; transition: background-color .15s; }
+  .thumb { display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  [aria-checked=true] > .track { background: var(--accent); }
+  [aria-checked=true] .thumb { background: var(--on-accent); transform: translateX(20px); }
+
+  .affix { display: block; position: relative; margin-top: 4px; }
+  .affix > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1rem; pointer-events: none; }
+  .affix > input { margin: 0; padding-left: 26px; }
+
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
-  .wide, #card-fields label:has(+ #cap-field[hidden]) { grid-column: 1 / -1; }
-  #card-fields, #reset { margin-top: 16px; }
-  .voucher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) var(--control); column-gap: 8px; margin-bottom: 12px; }
-  .voucher label { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: end; }
-  .voucher input { padding-inline: 8px; }
-  .voucher button { grid-column: 4; grid-row: 2; margin-top: 4px; padding: 0; display: grid; place-items: center; }
+  #card-fields label:has(+ #cap-field[hidden]) { grid-column: 1 / -1; }
+  #card-fields { margin-top: 16px; }
+  .grid { align-items: start; }
+  .picker { grid-template-columns: minmax(152px, 1.4fr) minmax(0, 1fr); margin-bottom: 12px; }
+  #price-note, #price-stale { margin: 8px 0 0; }
+  #price-note:empty { margin: 0; }
+  #price-stale + .grid, #price-note + .grid { margin-top: 12px; }
+
+  .voucher { padding-bottom: 12px; }
+  .voucher + .voucher { border-top: 1px solid var(--line); padding-top: 12px; }
+  .voucher-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 12px; }
+  .stepper { display: flex; gap: 4px; margin-top: 4px; }
+  .stepper input { width: 64px; margin: 0; text-align: center; padding-inline: 4px; }
+  .stepper button { padding: 0; font-size: 1.25rem; font-weight: 500; }
+  .foot-actions { display: flex; justify-content: center; margin-top: 8px; }
 
   summary { min-height: var(--control); display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; cursor: pointer; list-style: none; }
   summary::-webkit-details-marker { display: none; }
   summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; flex: none; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
   details[open] > summary::after { transform: rotate(225deg); }
+  summary h2 { margin: 0; }
   details.row { padding: 4px 16px; }
   details.row[open] { padding-bottom: 20px; }
   @media (min-width: 900px) { details.row { padding-inline: 24px; } }
-  details.inline { margin-top: 8px; }
-  details.inline > summary { color: var(--accent); font-size: .875rem; }
-  #price-info { display: flex; flex-wrap: wrap; gap: 0 16px; }
+  fieldset { border: 0; margin: 8px 0 0; padding: 0; min-width: 0; }
+  legend { font-size: .875rem; color: var(--muted); padding: 0; }
+  label.choice { display: flex; align-items: center; gap: 12px; min-height: var(--control); padding-block: 4px; color: var(--text); font-size: 1rem; line-height: 1.35; cursor: pointer; }
 
   .table-wrap { container-type: inline-size; }
   table { border-collapse: collapse; width: 100%; font-size: .875rem; }
@@ -133,7 +155,7 @@
   tr.best td { font-weight: 600; }
   td button.plain, td button.plain:hover:not(:disabled) { background: none; border: 0; padding: 0; justify-content: flex-start; display: inline-flex; align-items: center; gap: 4px; }
   .badge { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 4px; background: var(--accent); color: var(--on-accent); font-size: .75rem; font-weight: 600; }
-  @container (max-width: 600px) {
+  @container (max-width: 440px) {
     thead { display: none; }
     table, tbody { display: block; }
     tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; padding: 4px 8px 12px; border-bottom: 1px solid var(--line); }
@@ -149,6 +171,8 @@
   .receipt div > :first-child { color: var(--muted); }
   .receipt .total { border-top: 1px solid var(--line); font-weight: 600; }
   .receipt .total > :first-child { color: inherit; }
+  .flash { animation: flash .9s ease-out; }
+  @keyframes flash { from { background: var(--tint); } }
   .chart-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
   .chart-head h2 { margin-bottom: 4px; }
   #chart-readout { margin: 0; font-size: .875rem; font-weight: 600; min-height: 1.5em; }
@@ -163,124 +187,120 @@
   li::marker { color: var(--muted); }
   ul, ol { margin: 8px 0; padding-left: 20px; }
   li { margin-bottom: 8px; }
-  ul.checks { list-style: none; padding: 0; }
-  ul.checks li { display: flex; gap: 8px; align-items: flex-start; }
+  ul.checks { list-style: none; padding: 0; margin-top: 16px; }
+  ul.checks > li { display: flex; gap: 8px; align-items: flex-start; }
+  ul.checks .icon { margin-top: 3px; }
+  ul.checks .warn-mark { color: var(--warn-icon); }
+  ul.checks ul { margin: 4px 0 0; padding-left: 16px; }
+  ul.checks ul li { margin: 0; }
+  ul.checks button { margin-top: 8px; }
+
+  #drop { border: 1px dashed var(--field-line); border-radius: var(--radius); padding: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+  #drop.over { background: var(--subtle); border-color: var(--accent); }
+  #thumb { max-width: 96px; max-height: 128px; border-radius: 4px; border: 1px solid var(--line); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; }
+  .actions p { margin: 0; flex: 1 1 200px; }
+  .grid.fields { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
+  footer { max-width: 1200px; margin: 0 auto; padding: 0 16px calc(24px + env(safe-area-inset-bottom)); color: var(--muted); font-size: .875rem; }
+  @media (min-width: 900px) { footer { padding-inline: 24px; } }
 
   #mini { position: fixed; inset: 0 0 auto; z-index: 2; border-radius: 0; padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <button type="button" id="mini" hidden></button>
 <header class="bar"><div>
   <h1>petrol_maxxer</h1>
-  <button type="button" id="theme" class="plain"></button>
+  <button type="button" id="theme" class="switch" role="switch" aria-checked="false">Dark mode<span class="track" aria-hidden="true"><span class="thumb"></span></span></button>
 </div></header>
 <main>
   <section class="result" aria-live="polite">
     <p id="headline">Calculating…</p>
+    <p id="basis" hidden></p>
+    <p id="example" hidden>These are example numbers. Enter your own to see your best fill.</p>
     <dl id="figures" hidden></dl>
     <p id="dead-zone" class="warn" hidden></p>
-    <p id="explanation"></p>
-    <button type="button" id="explain" class="plain" data-ai>Explain why</button>
   </section>
 
   <div class="col-inputs"><div class="panel">
   <form id="settings" autocomplete="off" novalidate>
     <section>
       <h2>Price and discounts</h2>
-      <div class="grid">
-        <label>Pump price ($/L)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="pricePerLitre"><span class="error"></span></label>
-        <label>Kiosk discount (%)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="kioskRate"><span class="error"></span></label>
-        <label class="wide">Tank space (litres)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="maxLitres"><span class="error"></span></label>
+      <div class="grid picker" id="price-picker" hidden>
+        <label>Brand<select id="brand">
+          <option value="">Choose brand</option>
+          <option>Shell</option><option>Caltex</option><option>SPC</option><option>Esso</option><option>Sinopec</option>
+        </select></label>
+        <label>Grade<select id="grade">
+          <option value="92">92</option><option value="95" selected>95</option><option value="98">98</option>
+          <option value="premium">Premium</option><option value="diesel">Diesel</option>
+        </select></label>
       </div>
-
-      <details class="inline">
-        <summary>Use today’s Shell or Caltex price</summary>
-        <p class="muted" data-needs-server hidden>Fetching prices needs the server. Type your price in above.</p>
-        <p id="price-status" class="muted"></p>
-        <div id="price-picker" hidden>
-          <div class="grid">
-            <label>Grade<select id="grade"></select></label>
-            <label>Brand<select id="brand"></select></label>
-            <button type="button" id="use-price" class="wide">Use this price</button>
-          </div>
-          <p id="price-info" class="muted"></p>
-        </div>
-        <p class="muted">For SPC, Esso or Sinopec, type the price in above.</p>
-        <p class="muted">Source: Shell and Caltex, compiled by
-          <a href="https://numbers.sg/prices/petrol/" target="_blank" rel="noopener">Numbers.sg</a>,
-          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
-      </details>
+      <div class="grid">
+        <label class="field">Pump price ($/L)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="pricePerLitre"><span class="error"></span></label>
+        <label class="field">Kiosk discount (%)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="kioskRate"><span class="error"></span></label>
+      </div>
+      <p id="price-note" class="muted" aria-live="polite"></p>
+      <p id="price-stale" class="warn" hidden></p>
+      <div class="grid">
+        <label class="field">Tank space (litres)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="maxLitres"><span class="error"></span></label>
+      </div>
 
       <h2>Vouchers</h2>
       <div id="vouchers"></div>
-      <button type="button" id="add-voucher" class="plain">+ Add voucher</button>
+      <button type="button" id="add-voucher" class="plain">Add voucher</button>
     </section>
 
     <section>
       <h2><label class="toggle"><input type="checkbox" data-key="card.enabled">Card discount</label></h2>
       <div class="grid" id="card-fields">
         <label>Type<select data-key="card.type"><option value="fixed">Fixed $</option><option value="percent">Percent</option></select></label>
-        <label><span id="amount-label">Amount ($)</span><input type="number" step="0.01" min="0" inputmode="decimal" data-key="card.amount"><span class="error"></span></label>
-        <label>Min final spend ($)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="card.minFinalSpend"><span class="error"></span></label>
-        <label id="cap-field">Cap ($, blank = none)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="card.cap"><span class="error"></span></label>
+        <label class="field"><span id="amount-label">Discount ($)</span><input type="number" step="0.01" min="0" inputmode="decimal" data-key="card.amount"><span class="error"></span></label>
+        <label class="field">Minimum bill ($)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="card.minFinalSpend"><span class="error"></span></label>
+        <label class="field" id="cap-field">Most it takes off ($)<input type="number" step="0.01" min="0" inputmode="decimal" placeholder="No limit" data-key="card.cap"><span class="error"></span></label>
       </div>
     </section>
 
     <details class="row">
-      <summary>Calculation order</summary>
-      <div class="grid">
-        <label>Order<select data-key="order">
-          <option value="vouchers_first">Vouchers → Kiosk % → Card</option>
-          <option value="kiosk_first">Kiosk % → Vouchers → Card</option>
-        </select></label>
-        <label>Voucher min spend is checked against<select data-key="minSpendBasis">
-          <option value="gross">Gross pump amount</option>
-          <option value="after_kiosk">Amount after kiosk %</option>
-        </select></label>
-      </div>
-      <button type="button" id="reset" class="plain">Reset to defaults</button>
+      <summary>How discounts are applied</summary>
+      <fieldset>
+        <legend>Kiosk discount comes off</legend>
+        <label class="choice"><input type="radio" name="order" value="vouchers_first" data-key="order">After vouchers (default, matches SPC receipts)</label>
+        <label class="choice"><input type="radio" name="order" value="kiosk_first" data-key="order">Before vouchers</label>
+      </fieldset>
+      <fieldset>
+        <legend>Voucher minimum spend is based on</legend>
+        <label class="choice"><input type="radio" name="minSpendBasis" value="gross" data-key="minSpendBasis">Pump amount (default)</label>
+        <label class="choice"><input type="radio" name="minSpendBasis" value="after_kiosk" data-key="minSpendBasis">Amount after kiosk discount</label>
+      </fieldset>
     </details>
   </form>
-  <details class="row">
-    <summary>Read a promo</summary>
-    <p class="muted" data-needs-server hidden>This needs the server.</p>
-    <label>Paste the promo text<textarea id="promo-text" rows="3" maxlength="5000"></textarea></label>
-    <p><button type="button" id="parse-promo" data-ai>Read promo</button></p>
-    <div id="promo-result"></div>
-  </details>
-
-  <details class="row">
-    <summary>Check a receipt</summary>
-    <p class="muted" data-needs-server hidden>This needs the server.</p>
-    <label>Paste the receipt text<textarea id="receipt-text" rows="7" maxlength="5000"></textarea></label>
-    <p class="muted">The text is sent to DeepSeek. Runs of 12 or more digits (such as card numbers) are masked first.</p>
-    <p><button type="button" id="check-receipt" data-ai>Check receipt</button></p>
-    <div id="receipt-result"></div>
-  </details>
-  </div></div>
+  </div>
+  <div class="foot-actions"><button type="button" id="reset" class="quiet">Reset to defaults</button></div>
+  </div>
 
   <div class="col col-results">
   <div class="panel" id="table-section"><section>
-    <h2>Best fill for each voucher choice</h2>
+    <h2>Compare voucher options</h2>
     <div class="table-wrap"><table>
-      <thead><tr><th>Vouchers</th><th>Pump</th><th>Coupons</th><th>Kiosk</th><th>Card</th><th>Pay</th><th>Litres</th><th>$/L</th><th>Saved</th></tr></thead>
+      <thead><tr><th>Vouchers</th><th>Pump</th><th>Pay</th><th>$/L</th><th>Saved</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
-    <p id="dead-zones" class="note" hidden></p>
+    <div id="dead-zones" class="note" hidden></div>
   </section></div>
 
-  <div class="panel pair">
+  <div class="panel pair" id="pair">
   <section id="breakdown-section">
-    <h2 id="receipt-title">Receipt for this fill</h2>
+    <h2 id="receipt-title">How this fill adds up</h2>
     <div id="breakdown" class="receipt"></div>
   </section>
 
-  <section id="plan-section">
+  <section id="plan-section" hidden>
     <h2>Plan all my vouchers</h2>
     <div id="plan"></div>
-    <p class="muted">Assumes the card discount can be used on every visit. This repeats the best single fill (a greedy plan), which is not guaranteed to be the best overall.</p>
+    <p class="muted">Assumes the card discount works on every visit. It repeats the best single fill, which may not be the best plan overall.</p>
   </section>
   </div>
 
@@ -293,11 +313,39 @@
     <div id="chart"></div>
   </section></div>
 
+  <div class="panel"><details class="row" id="check">
+    <summary><h2>Check a receipt</h2></summary>
+    <p id="upload-offline" class="muted" hidden>Reading an image needs the server. You can still enter the numbers.</p>
+    <div id="upload">
+      <div id="drop">
+        <img id="thumb" alt="Chosen receipt" hidden>
+        <input type="file" id="file" accept="image/png,image/jpeg" hidden>
+        <button type="button" id="choose" class="plain">Choose image</button>
+        <button type="button" id="remove-image" class="quiet" hidden>Remove image</button>
+        <span id="drop-hint" class="muted">or drop a PNG or JPEG here</span>
+      </div>
+      <div class="actions">
+        <button type="button" id="read" disabled>Read receipt</button>
+        <p class="muted">The image is sent to DeepSeek. Cover any card number first.</p>
+      </div>
+    </div>
+    <p id="read-status" role="status"></p>
+    <button type="button" id="manual" class="plain">Enter it manually</button>
+    <div id="receipt-check" hidden>
+      <p class="muted" id="receipt-meta"></p>
+      <form id="receipt-fields" class="grid fields" autocomplete="off" novalidate></form>
+      <ul id="insights" class="checks" aria-live="polite"></ul>
+      <p class="muted" id="insights-basis" hidden>The best fill and missed discounts use the vouchers and card entered on this page.</p>
+    </div>
+  </details></div>
+
   </div>
 
 </main>
+<footer>Shell and Caltex prices from <a href="https://numbers.sg/prices/petrol/" target="_blank" rel="noopener">Numbers.sg</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></footer>
 
 <script src="optimizer.js"></script>
+<script src="receipt.js"></script>
 <script>
 'use strict';
 (function () {
@@ -344,29 +392,28 @@
   let settings = load();
   let chosen = null; // combo key picked in the table; null follows the best
   let outcome = null;
-  let version = 0; // bumps on every change, so late AI replies are ignored
   let timer = null;
+  // Settings are only saved after an edit, so none saved means these are still the examples.
+  let example = true;
+  try { example = localStorage.getItem(STORE) === null; } catch (error) { /* storage blocked */ }
 
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (error) { /* ignore */ }
   }
 
   function changed() {
-    version++;
     chosen = null;
+    example = false;
+    $('example').hidden = true;
     save();
-    for (const id of ['explanation', 'promo-result', 'receipt-result']) $(id).replaceChildren();
     clearTimeout(timer);
     timer = setTimeout(render, 200);
   }
 
   const ICONS = {
-    close: 'M6 6l12 12M18 6L6 18',
     warning: 'M12 4l9 16H3zM12 10v4M12 17v.5',
     check: 'M5 13l4 4L19 7',
-    cross: 'M6 6l12 12M18 6L6 18',
-    moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z',
-    sun: 'M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M5 5l1.7 1.7M17.3 17.3L19 19M5 19l1.7-1.7M17.3 6.7L19 5',
+    trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
   };
 
   // Decorative: the meaning is always also given in text.
@@ -395,6 +442,7 @@
   function fill(input) {
     const value = getValue(input.dataset.key);
     if (input.type === 'checkbox') input.checked = value;
+    else if (input.type === 'radio') input.checked = input.value === value;
     else if (input.tagName === 'SELECT') input.value = value;
     else if (value === null || Number.isNaN(value)) input.value = '';
     else input.value = isPercent(input.dataset.key) ? +(value * 100).toFixed(6) : value;
@@ -403,28 +451,61 @@
   function read(input) {
     const key = input.dataset.key;
     if (input.type === 'checkbox') return input.checked;
-    if (input.tagName === 'SELECT') return input.value;
+    if (input.tagName === 'SELECT' || input.type === 'radio') return input.value;
     if (input.value.trim() === '') return key === 'card.cap' ? null : NaN;
     return isPercent(key) ? Number(input.value) / 100 : Number(input.value);
   }
 
   function voucherRow(i) {
-    const field = (name, label, step) => el('label', null, label,
-      el('input', { type: 'number', step, min: '0', inputmode: 'decimal', 'data-key': `vouchers.${i}.${name}` }),
+    const n = i + 1;
+    const key = (name) => `vouchers.${i}.${name}`;
+    const dollars = (name, label) => el('label', { class: 'field' }, label,
+      el('span', { class: 'affix' }, el('span', { 'aria-hidden': 'true' }, '$'),
+        el('input', { type: 'number', step: '0.01', min: '0', inputmode: 'decimal', 'data-key': key(name) })),
       el('span', { class: 'error' }));
-    const remove = el('button', { type: 'button', class: 'plain', 'aria-label': `Remove voucher ${i + 1}` }, icon('close'));
+    const quantity = el('input', { type: 'number', step: '1', min: '0', inputmode: 'numeric', id: `qty-${i}`, 'data-key': key('qty') });
+    const step = (by, sign, verb) => {
+      const button = el('button', { type: 'button', class: 'plain', 'data-step': by, 'aria-label': `${verb} quantity of voucher ${n}` }, sign);
+      button.addEventListener('click', () => {
+        const now = settings.vouchers[i].qty;
+        const next = Math.max(0, Math.round(now || 0) + by);
+        if (next === now) return;
+        settings.vouchers[i].qty = next;
+        fill(quantity);
+        showSteppers();
+        changed();
+      });
+      return button;
+    };
+    const remove = el('button', { type: 'button', class: 'quiet', 'aria-label': `Remove voucher ${n}` }, icon('trash'), 'Remove');
     remove.addEventListener('click', () => {
       settings.vouchers.splice(i, 1);
       fillForm();
       changed();
+      const rows = $('vouchers').querySelectorAll('.voucher');
+      (rows.length ? rows[Math.min(i, rows.length - 1)].querySelector('.quiet') : $('add-voucher')).focus();
     });
-    return el('div', { class: 'voucher' },
-      field('value', 'Value ($)', '0.01'), field('minSpend', 'Min spend', '0.01'), field('qty', 'I have', '1'), remove);
+    return el('div', { class: 'voucher', role: 'group', 'aria-label': `Voucher ${n}` },
+      el('div', { class: 'grid' }, dollars('value', 'Value'), dollars('minSpend', 'Min spend')),
+      el('div', { class: 'voucher-foot' },
+        el('div', { class: 'field' }, el('label', { for: `qty-${i}` }, 'Quantity'),
+          el('div', { class: 'stepper' }, step(-1, '−', 'Decrease'), quantity, step(1, '+', 'Increase')),
+          el('span', { class: 'error' })),
+        remove));
+  }
+
+  function showSteppers() {
+    const minus = $('vouchers').querySelectorAll('[data-step="-1"]');
+    // aria-disabled keeps the button focusable, so focus is not lost at zero.
+    settings.vouchers.forEach((row, i) => minus[i].setAttribute('aria-disabled', String(!(row.qty > 0))));
   }
 
   function fillForm() {
-    $('vouchers').replaceChildren(...settings.vouchers.map((_, i) => voucherRow(i)));
+    $('vouchers').replaceChildren(...(settings.vouchers.length
+      ? settings.vouchers.map((_, i) => voucherRow(i))
+      : [el('p', { class: 'muted' }, 'No vouchers added.')]));
     for (const input of $('settings').querySelectorAll('[data-key]')) fill(input);
+    showSteppers();
     showCardFields();
   }
 
@@ -432,12 +513,12 @@
     const percentType = settings.card.type === 'percent';
     $('card-fields').hidden = !settings.card.enabled;
     $('cap-field').hidden = !percentType;
-    $('amount-label').textContent = percentType ? 'Amount (%)' : 'Amount ($)';
+    $('amount-label').textContent = percentType ? 'Discount (%)' : 'Discount ($)';
   }
 
   function showErrors(errors) {
     for (const input of $('settings').querySelectorAll('[data-key]')) {
-      const slot = input.parentElement.querySelector('.error');
+      const slot = input.closest('.field')?.querySelector('.error');
       if (!slot) continue;
       const message = errors[input.dataset.key] || '';
       slot.textContent = message;
@@ -477,23 +558,34 @@
     $('figures').hidden = false;
   }
 
+  function renderBasis() {
+    const card = settings.card;
+    const kiosk = settings.kioskRate ? `${percent(settings.kioskRate)} kiosk discount` : 'no kiosk discount';
+    let byCard = 'no card discount';
+    if (card.enabled && card.amount > 0) {
+      byCard = card.type === 'percent'
+        ? `${percent(card.amount)} off by card${card.cap === null ? '' : ` (up to ${money(card.cap)})`}`
+        : `${money(card.amount)} off by card`;
+    }
+    $('basis').textContent = `Based on ${money(settings.pricePerLitre)}/L, ${kiosk} and ${byCard}`;
+  }
+
   function renderReceipt(r) {
     const line = (label, value, cls) => el('div', cls ? { class: cls } : null, el('span', null, label), el('span', null, value));
-    const coupons = line(`Coupons (${comboLabel(r.combo)})`, '−' + money(r.voucherTotal));
+    const coupons = line(`Vouchers (${comboLabel(r.combo)})`, '−' + money(r.voucherTotal));
     const kiosk = line(`Kiosk ${percent(settings.kioskRate)}`, '−' + money(r.kioskDiscount));
-    $('receipt-title').textContent = `Receipt for a ${money(r.gross)} fill`;
+    $('receipt-title').textContent = `How ${money(r.gross)} becomes ${money(r.final)}`;
     $('breakdown').replaceChildren(
-      line('Gross', money(r.gross)),
+      line('Pump amount', money(r.gross)),
       ...(settings.order === 'kiosk_first' ? [kiosk, coupons] : [coupons, kiosk]),
       line('Total', money(r.beforeCard), 'total'),
       line('Card discount', '−' + money(r.cardDiscount)),
       line('You pay', money(r.final), 'total'),
       line('Litres', r.litres.toFixed(3)),
-      line('Per litre', '$' + r.costPerLitre.toFixed(3)),
     );
   }
 
-  const COLUMNS = ['Pump', 'Coupons', 'Kiosk', 'Card', 'Pay', 'Litres', '$/L', 'Saved'];
+  const COLUMNS = ['Pump', 'Pay', '$/L', 'Saved'];
 
   function renderTable() {
     const { results, best } = outcome;
@@ -507,10 +599,13 @@
         chosen = key;
         renderTable();
         renderChosen();
+        const breakdown = $('breakdown-section');
+        breakdown.classList.remove('flash');
+        void breakdown.offsetWidth; // restart the highlight
+        breakdown.classList.add('flash');
         $('rows').querySelector(`[data-combo="${key}"]`).focus({ preventScroll: true });
       });
-      const values = [money(r.P), money(r.voucherTotal), money(r.kioskDiscount), money(r.cardDiscount), money(r.final),
-        r.litres.toFixed(3), '$' + r.costPerLitre.toFixed(3), off(r.savingsRate)];
+      const values = [money(r.P), money(r.final), '$' + r.costPerLitre.toFixed(3), off(r.savingsRate)];
       row.append(
         el('td', null, pick, r === best ? el('span', { class: 'badge' }, 'Best') : null),
         ...values.map((v, i) => el('td', { 'data-label': COLUMNS[i] }, v)));
@@ -524,16 +619,17 @@
 
   // Only a recommendation that is itself in a dead zone warns in the headline.
   function renderDeadZone(best) {
-    $('dead-zone').replaceChildren(icon('warning'), el('span', null, 'This fill uses vouchers but misses the card minimum.'));
+    $('dead-zone').replaceChildren(icon('warning'), el('span', null, 'This fill uses vouchers but does not get the card discount.'));
     $('dead-zone').hidden = !best.deadZone;
 
     const messages = [];
     for (const r of outcome.results) {
       const range = O.deadZoneRange(r.combo, settings);
-      if (range) messages.push(`Dead zone with ${comboLabel(r.combo)}: ${money(range.from)} to ${money(range.to)} misses the card discount.`);
+      const what = settings.vouchers.length > 1 ? comboLabel(r.combo) : plural(r.vouchersUsed, 'voucher');
+      if (range) messages.push(`With ${what}, pumping ${money(range.from)} to ${money(range.to)} misses the card discount.`);
       if (messages.length >= 3) break;
     }
-    $('dead-zones').replaceChildren(icon('warning'), el('span', null, messages.join(' ')));
+    $('dead-zones').replaceChildren(icon('warning'), el('div', null, ...messages.map((m) => el('div', null, m))));
     $('dead-zones').hidden = !messages.length;
   }
 
@@ -626,17 +722,18 @@
 
   function renderPlan() {
     const plan = O.planVouchers(settings);
+    const unused = !plan.tooMany && plan.unused.some((q) => q > 0);
+    // A single visit that uses everything only repeats the answer.
+    $('plan-section').hidden = !(plan.visits.length > 1 || unused);
     const nodes = [];
     if (plan.visits.length) {
       nodes.push(el('ol', null, ...plan.visits.map((v) =>
         el('li', null, `Pump ${money(v.P)} with ${comboLabel(v.combo)}, pay ${money(v.final)} (save ${money(v.gross - v.final)})`))));
       nodes.push(el('p', null, `${plural(plan.visits.length, 'visit')}, total saved ${money(plan.totalSaved)}.`));
     } else {
-      nodes.push(el('p', null, plan.tooMany ? 'Too many voucher combinations to plan.' : 'No visit uses a voucher profitably.'));
+      nodes.push(el('p', null, 'No visit uses a voucher profitably.'));
     }
-    if (!plan.tooMany && plan.unused.some((q) => q > 0)) {
-      nodes.push(el('p', { class: 'warn' }, `Not used: ${comboLabel(plan.unused)}.`));
-    }
+    if (unused) nodes.push(el('p', { class: 'warn' }, `Not used: ${comboLabel(plan.unused)}.`));
     $('plan').replaceChildren(...nodes);
   }
 
@@ -646,10 +743,14 @@
     outcome = Object.keys(errors).length ? null : O.optimise(settings);
     const best = outcome && outcome.best;
 
-    for (const id of ['breakdown-section', 'table-section', 'chart-section', 'plan-section']) $(id).hidden = !best;
-    $('explain').hidden = !best || fromFile; // the explanation needs the server
+    $('pair').hidden = !best;
+    $('chart-section').hidden = !best;
+    $('table-section').hidden = !best || outcome.results.length < 2; // one option is nothing to compare
     $('figures').hidden = true;
+    $('basis').hidden = !best;
+    $('example').hidden = !best || !example;
     $('dead-zone').hidden = true;
+    renderInsights();
 
     if (!best) {
       $('mini').hidden = true;
@@ -662,6 +763,7 @@
     $('mini').textContent = best.flat
       ? `Any amount: $${best.costPerLitre.toFixed(3)}/L`
       : `Pump ${money(best.P)}, pay ${money(best.final)}`;
+    renderBasis();
     renderFigures(best);
     renderDeadZone(best);
     renderChosen();
@@ -672,216 +774,265 @@
 
   // ---- server ----
 
-  class NoServer extends Error {}
-
   async function api(path, body) {
-    if (fromFile) throw new NoServer('This needs the server.');
     let response;
     try {
       response = await fetch(path, body
         ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
         : undefined);
     } catch (error) {
-      throw new NoServer('This needs the server, which is not reachable.');
+      throw new Error('The server is not reachable. Enter the numbers manually.');
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      const detail = data && typeof data.detail === 'string' ? data.detail : null;
-      throw new Error(detail || (response.status === 422 ? 'Check what you pasted and your settings.' : 'The request failed.'));
+      throw new Error(data && typeof data.detail === 'string' ? data.detail : 'The request failed.');
     }
     if (!data) throw new Error('The server sent an unreadable reply.');
     return data;
   }
 
-  // Runs a request from a button, showing errors in the target.
-  async function run(button, target, path, body, show) {
-    const startedAt = version;
-    button.disabled = true;
-    target.replaceChildren('Working…');
-    try {
-      const data = await api(path, body);
-      if (version === startedAt) show(data);
-    } catch (error) {
-      if (version === startedAt) target.replaceChildren(el('span', { class: 'bad' }, error.message));
-    } finally {
-      button.disabled = false;
-    }
-  }
-
-  function facts() {
-    const best = outcome.best;
-    const result = {
-      'Pump amount': money(best.P),
-      'Vouchers used': String(best.vouchersUsed),
-      'Voucher total': money(best.voucherTotal),
-      'Kiosk discount': `${money(best.kioskDiscount)} (${percent(settings.kioskRate)})`,
-      'Card discount': money(best.cardDiscount),
-      'You pay': money(best.final),
-      'Litres': best.litres.toFixed(3),
-      'Cost per litre': '$' + best.costPerLitre.toFixed(3),
-      'Savings': off(best.savingsRate),
-    };
-    if (settings.card.enabled) result['Card minimum final spend'] = money(settings.card.minFinalSpend);
-    if (best.flat) result['Same rate for any amount from'] = money(best.flatFrom);
-    const next = outcome.results.filter((r) => r !== best).sort((a, b) => b.savingsRate - a.savingsRate)[0];
-    if (next) result['Next best option'] = `pump ${money(next.P)}, vouchers used ${next.vouchersUsed}, savings ${off(next.savingsRate)}`;
-    return result;
-  }
-
-  $('explain').addEventListener('click', () => {
-    if (!outcome || !outcome.best) return;
-    run($('explain'), $('explanation'), '/api/explain', { facts: facts() },
-      (data) => $('explanation').replaceChildren(data.explanation));
-  });
-
   // ---- prices ----
 
-  let prices = null;
+  let prices = [];
   const day = (iso) => new Date(iso.length === 10 ? iso + 'T00:00:00' : iso)
     .toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
-  const gradeName = (g) => ({ diesel: 'Diesel', premium: 'Premium' }[g] || g);
 
-  function selectedPrice() {
+  function clearBrand() {
+    $('brand').value = '';
+    $('price-note').textContent = '';
+  }
+
+  // Only ever called from a change to Brand or Grade, never on load.
+  function applyPrice() {
+    const brand = $('brand').value;
+    if (!brand) return clearBrand();
     const grade = $('grade').value;
-    if ($('brand').value === '') {
-      const average = prices.averages.find((a) => a.grade === grade);
-      const rows = prices.prices.filter((p) => p.grade === grade);
-      return {
-        price: average.average_price_per_litre,
-        info: rows.map((p) => `${p.brand} price last changed ${day(p.as_of_date)}`).join(', '),
-      };
+    const gradeLabel = $('grade').selectedOptions[0].textContent;
+    const row = prices.find((p) => p.brand === brand && p.grade === grade);
+    if (!row) {
+      const what = prices.some((p) => p.brand === brand) ? `${brand} ${gradeLabel}` : brand;
+      $('price-note').textContent = `No live price for ${what}. Enter the price shown at the pump.`;
+      return;
     }
-    const row = prices.prices.find((p) => p.grade === grade && p.brand === $('brand').value);
-    return { price: row.listed_price_per_litre, info: `Price last changed ${day(row.as_of_date)}` };
-  }
-
-  function showPrice() {
-    const { price, info } = selectedPrice();
-    $('price-info').replaceChildren(...[`$${price}/L`, info, `Checked ${day(prices.fetched_at)}`].map((text) => el('span', null, text)));
-  }
-
-  function showBrands() {
-    const average = prices.averages.find((a) => a.grade === $('grade').value);
-    const label = average.brands.length > 1 ? `Average of ${average.brands.join(' and ')}` : null;
-    $('brand').replaceChildren(
-      ...average.brands.map((b) => el('option', { value: b }, b)),
-      ...(label ? [el('option', { value: '' }, label)] : []));
-    showPrice();
+    $('price-note').textContent = `${brand} ${gradeLabel}, unchanged since ${day(row.as_of_date)}`;
+    settings.pricePerLitre = row.listed_price_per_litre;
+    fill($('settings').querySelector('[data-key=pricePerLitre]'));
+    changed();
   }
 
   async function loadPrices() {
     if (fromFile) return;
-    $('price-status').textContent = 'Fetching prices…';
     try {
-      prices = await api('/api/prices');
-      $('grade').replaceChildren(...prices.averages.map((a) => el('option', { value: a.grade }, gradeName(a.grade))));
-      if (prices.averages.some((a) => a.grade === '95')) $('grade').value = '95';
-      showBrands();
+      const data = await api('/api/prices');
+      prices = data.prices;
       $('price-picker').hidden = false;
-      $('price-status').textContent = prices.stale
-        ? `Could not refresh: showing saved prices from ${day(prices.fetched_at)}.` : '';
-      $('price-status').className = prices.stale ? 'warn' : 'muted';
+      $('price-stale').textContent = `Prices may be out of date. Last checked ${day(data.fetched_at)}.`;
+      $('price-stale').hidden = !data.stale;
     } catch (error) {
-      $('price-status').textContent = error.message;
+      // Brand and Grade stay hidden; typing a price still works.
     }
   }
 
-  $('grade').addEventListener('change', showBrands);
-  $('brand').addEventListener('change', showPrice);
-  $('use-price').addEventListener('click', () => {
-    settings.pricePerLitre = selectedPrice().price;
-    fillForm();
-    changed();
-  });
-
-  // ---- promo ----
-
-  const cardSummary = (card) => (!card.enabled ? 'off' : [
-    card.type === 'percent' ? `${percent(card.amount)} off` : `${money(card.amount)} off`,
-    `min final ${money(card.minFinalSpend)}`,
-    card.type === 'percent' ? (card.cap === null ? 'no cap' : `cap ${money(card.cap)}`) : null,
-  ].filter(Boolean).join(', '));
-
-  function showPromo(found) {
-    const next = copy(settings);
-    const lines = [];
-    for (const v of found.vouchers || []) {
-      next.vouchers.push({ value: v.value, minSpend: v.min_spend, qty: v.qty });
-      const assumed = [v.qty_assumed ? 'quantity not stated, assumed 1' : null,
-        v.min_spend_assumed ? 'no minimum spend stated, assumed $0' : null].filter(Boolean).join('; ');
-      lines.push(`Add voucher: ${money(v.value)} off, min ${money(v.min_spend)}, × ${v.qty}${assumed ? ` (${assumed})` : ''}`);
-    }
-    if (found.kiosk_rate !== undefined) {
-      next.kioskRate = found.kiosk_rate;
-      lines.push(`Kiosk discount: ${percent(settings.kioskRate)} → ${percent(found.kiosk_rate)}`);
-    }
-    if (found.card) {
-      const { type, amount, min_final_spend: minimum, cap } = found.card;
-      next.card.enabled = true;
-      if (type && type !== next.card.type) {
-        next.card.type = type;
-        next.card.amount = type === 'percent' ? next.card.amount / 100 : next.card.amount * 100;
-        next.card.cap = null;
-      }
-      if (amount !== undefined) next.card.amount = amount;
-      if (minimum !== undefined) next.card.minFinalSpend = minimum;
-      if (cap !== undefined) next.card.cap = cap;
-      lines.push(`Card: ${cardSummary(settings.card)} → ${cardSummary(next.card)}`);
-    }
-    if (!lines.length) return $('promo-result').replaceChildren('No discount terms found in that text.');
-    const apply = el('button', { type: 'button' }, 'Apply');
-    apply.addEventListener('click', () => {
-      settings = next;
-      fillForm();
-      changed();
-      $('promo-result').replaceChildren('Applied.');
-    });
-    $('promo-result').replaceChildren(el('ul', null, ...lines.map((t) => el('li', null, t))), apply);
-  }
-
-  $('parse-promo').addEventListener('click', () => {
-    const text = $('promo-text').value.trim();
-    if (!text) return;
-    run($('parse-promo'), $('promo-result'), '/api/parse-promo', { text }, showPromo);
-  });
+  $('brand').addEventListener('change', applyPrice);
+  $('grade').addEventListener('change', applyPrice);
 
   // ---- receipt check ----
 
-  const FIELD_NAMES = {
-    gross: 'Gross', coupon_total: 'Coupons', kiosk_discount: 'Kiosk discount', total_before_card: 'Total',
-    card_discount: 'Card discount', final_total: 'Final', litres: 'Litres',
-  };
+  const RECEIPT_FIELDS = [
+    ['gross', 'Pump amount', true], ['coupon_total', 'Vouchers', true], ['kiosk_discount', 'Kiosk discount', true],
+    ['total_before_card', 'Total before card', true], ['card_discount', 'Card discount', true],
+    ['final_total', 'Amount paid', true], ['litres', 'Litres', false],
+  ];
+  const ORDER_NAMES = { vouchers_first: 'after vouchers', kiosk_first: 'before vouchers' };
+  const MAX_SIDE = 2000;
+  let image = null; // JPEG data URL ready to send
+  let imageNumber = 0; // bumps when the image changes, so a late reply is ignored
 
-  function showReceiptCheck(data) {
-    const amount = (field, x) => (x === null ? '?' : field === 'litres' ? x.toFixed(3) : money(x));
-    const items = data.checks.map((c) => el('li', c.ok ? null : { class: 'bad' },
-      icon(c.ok ? 'check' : 'cross'),
-      el('span', null, hidden(c.ok ? 'Matches: ' : 'Mismatch: '),
-        `${FIELD_NAMES[c.field]} ${amount(c.field, c.receipt)}`
-        + (c.ok ? '' : ` (expected ${amount(c.field, c.expected)})`) + ` = ${c.explanation}`)));
-    $('receipt-result').replaceChildren(
-      el('p', null, data.all_ok ? 'Every line matches your settings.' : 'Some lines do not match your settings.'),
-      el('ul', { class: 'checks' }, ...items),
-      ...(data.order_note ? [el('p', { class: 'warn' }, data.order_note)] : []));
+  $('receipt-fields').append(...RECEIPT_FIELDS.map(([name, label, isMoney]) => {
+    const input = el('input', { type: 'number', step: isMoney ? '0.01' : '0.001', min: '0', inputmode: 'decimal', name });
+    return el('label', null, label, isMoney
+      ? el('span', { class: 'affix' }, el('span', { 'aria-hidden': 'true' }, '$'), input)
+      : input);
+  }));
+
+  function receiptValues() {
+    return Object.fromEntries(RECEIPT_FIELDS.map(([name]) => {
+      const text = $('receipt-fields').elements[name].value.trim();
+      return [name, text === '' || !(Number(text) >= 0) ? null : Number(text)];
+    }));
   }
 
-  $('check-receipt').addEventListener('click', () => {
-    const text = $('receipt-text').value.trim();
-    if (!text) return;
-    if (Object.keys(O.validate(settings)).length) {
-      $('receipt-result').replaceChildren(el('span', { class: 'bad' }, 'Fix the highlighted settings first.'));
-      return;
+  const perLitre = (x) => '$' + x.toFixed(3);
+
+  function insightItems(a, r) {
+    const item = (good, ...content) => el('li', null,
+      el('span', good ? null : { class: 'warn-mark' }, icon(good ? 'check' : 'warning'), hidden(good ? 'Good: ' : 'Note: ')),
+      el('div', null, ...content));
+    const items = [];
+    if (a.costPerLitre !== null) {
+      items.push(el('li', null, el('strong', null, `You paid ${perLitre(a.costPerLitre)} a litre.`)));
     }
-    const sent = settings.card.enabled ? settings : { ...settings, card: { ...DEFAULTS.card, enabled: false } };
-    run($('check-receipt'), $('receipt-result'), '/api/parse-receipt', { text, settings: sent }, showReceiptCheck);
+    if (a.fill) {
+      const { status, best, difference } = a.fill;
+      const vouchers = best.vouchersUsed ? comboLabel(best.combo) : 'no vouchers';
+      if (status === 'optimal') items.push(item(true, 'This was the best fill for your discounts.'));
+      else if (status === 'beaten') {
+        items.push(item(false, `This is ${perLitre(difference)} a litre cheaper than the best fill for your discounts. Check they match this receipt.`));
+      } else {
+        items.push(item(false, `Pumping ${money(best.P)} with ${vouchers} would have been ${perLitre(difference)} a litre cheaper.`));
+      }
+    }
+    if (a.missed) {
+      if (!a.missed.amount) {
+        items.push(item(true, `No discount was missed at ${money(r.gross)}.`));
+      } else {
+        const names = { vouchers: 'Vouchers', kiosk: 'Kiosk discount', card: 'Card discount' };
+        items.push(item(false, `At ${money(r.gross)} you could have paid ${money(a.missed.amount)} less.`,
+          a.missed.names.length
+            ? el('ul', null, ...a.missed.names.map((m) => el('li', null, `${names[m.kind]} missed: ${money(m.amount)}`)))
+            : null));
+      }
+    }
+    if (a.order) {
+      const text = `The kiosk discount on this receipt came off ${ORDER_NAMES[a.order.used]}`;
+      if (a.order.matchesSetting) {
+        items.push(item(true, `${text}, as your settings assume.`));
+      } else {
+        const button = el('button', { type: 'button', class: 'plain' }, `Switch to ${ORDER_NAMES[a.order.used]}`);
+        button.addEventListener('click', () => {
+          settings.order = a.order.used;
+          fillForm();
+          changed();
+          $('receipt-fields').elements.gross.focus({ preventScroll: true });
+        });
+        items.push(item(false, `${text}. Your settings take it off ${ORDER_NAMES[settings.order]}.`, el('div', null, button)));
+      }
+    }
+    for (const line of a.lines) {
+      const [, label, isMoney] = RECEIPT_FIELDS.find(([name]) => name === line.field);
+      const show = (x) => (isMoney ? money(x) : x.toFixed(3));
+      items.push(item(false, `${label}: expected ${show(line.expected)}, receipt shows ${show(line.actual)}.`));
+    }
+    if (a.checked && !a.lines.length) items.push(item(true, 'Every line adds up.'));
+    return items;
+  }
+
+  function renderInsights() {
+    if ($('receipt-check').hidden) return;
+    const r = receiptValues();
+    const a = window.Receipt.analyse(r, settings);
+    const items = insightItems(a, r);
+    const help = !a.usable ? 'Fix the highlighted discounts to compare this receipt.'
+      : !items.length ? 'Enter the pump amount, amount paid and litres.' : null;
+    if (help) items.push(el('li', { class: 'muted' }, help));
+    $('insights').replaceChildren(...items);
+    $('insights-basis').hidden = !(a.fill || a.missed);
+  }
+
+  function showReceipt(data) {
+    for (const [name] of RECEIPT_FIELDS) $('receipt-fields').elements[name].value = (data && data[name]) ?? '';
+    const printed = data ? [data.brand, data.grade, data.date].filter(Boolean).join(', ') : '';
+    $('receipt-meta').textContent = data
+      ? `Check these against your receipt, the image can be misread.${printed ? ` Also printed: ${printed}.` : ''}` : '';
+    $('receipt-check').hidden = false;
+    $('manual').hidden = true;
+    renderInsights();
+  }
+
+  function setImage(url) {
+    imageNumber++;
+    image = url;
+    $('thumb').hidden = !url;
+    if (url) $('thumb').src = url; else $('thumb').removeAttribute('src');
+    $('remove-image').hidden = !url;
+    $('drop-hint').hidden = Boolean(url);
+    $('choose').textContent = url ? 'Choose another image' : 'Choose image';
+    $('read').disabled = !url;
+    $('read-status').textContent = '';
+    $('read-status').className = '';
+  }
+
+  function fail(message) {
+    $('read-status').textContent = message;
+    $('read-status').className = 'bad';
+  }
+
+  // Redrawn and re-encoded before upload: smaller, and the location data is gone.
+  async function takeFile(file) {
+    if (!file) return;
+    setImage(null);
+    if (!['image/png', 'image/jpeg'].includes(file.type)) return fail('Choose a PNG or JPEG image.');
+    const number = imageNumber;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+      const canvas = el('canvas');
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff'; // JPEG has no transparency
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      if (number === imageNumber) setImage(canvas.toDataURL('image/jpeg', 0.85));
+    } catch (error) {
+      if (number === imageNumber) fail('That image could not be opened.');
+    }
+  }
+
+  $('choose').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', () => {
+    takeFile($('file').files[0]);
+    $('file').value = ''; // so the same file can be chosen again
   });
+  $('remove-image').addEventListener('click', () => {
+    setImage(null);
+    $('choose').focus();
+  });
+  for (const type of ['dragenter', 'dragover']) {
+    $('drop').addEventListener(type, (event) => {
+      event.preventDefault();
+      $('drop').classList.add('over');
+    });
+  }
+  $('drop').addEventListener('dragleave', (event) => {
+    if (!$('drop').contains(event.relatedTarget)) $('drop').classList.remove('over');
+  });
+  $('drop').addEventListener('drop', (event) => {
+    event.preventDefault();
+    $('drop').classList.remove('over');
+    takeFile(event.dataTransfer.files[0]);
+  });
+  // A file dropped just outside the box must not navigate away from the page.
+  for (const type of ['dragover', 'drop']) window.addEventListener(type, (event) => event.preventDefault());
+
+  $('read').addEventListener('click', async () => {
+    const number = imageNumber;
+    $('read').disabled = true;
+    $('read-status').className = '';
+    $('read-status').textContent = 'Reading the receipt…';
+    try {
+      const data = await api('/api/read-receipt', { image });
+      if (number !== imageNumber) return;
+      showReceipt(data);
+      const found = RECEIPT_FIELDS.some(([name]) => data[name] !== null);
+      $('read-status').textContent = found ? '' : 'No numbers could be read. Enter them below.';
+    } catch (error) {
+      if (number === imageNumber) fail(error.message);
+    } finally {
+      if (number === imageNumber) $('read').disabled = false;
+    }
+  });
+  $('manual').addEventListener('click', () => {
+    showReceipt(null);
+    $('receipt-fields').elements.gross.focus();
+  });
+  $('receipt-fields').addEventListener('input', renderInsights);
+  $('receipt-fields').addEventListener('submit', (event) => event.preventDefault());
 
   // ---- theme ----
 
-  function showTheme() {
-    const dark = document.documentElement.dataset.theme === 'dark';
-    $('theme').replaceChildren(icon(dark ? 'sun' : 'moon'), dark ? 'Light mode' : 'Dark mode');
-  }
+  const showTheme = () => $('theme').setAttribute('aria-checked', String(document.documentElement.dataset.theme === 'dark'));
 
   $('theme').addEventListener('click', () => {
     const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -903,6 +1054,8 @@
       settings.card.amount = input.value === 'percent' ? settings.card.amount / 100 : settings.card.amount * 100;
     }
     setValue(key, read(input));
+    if (key === 'pricePerLitre') clearBrand();
+    showSteppers();
     showCardFields();
     changed();
   });
@@ -910,9 +1063,11 @@
     settings.vouchers.push({ value: 4, minSpend: 50, qty: 1 });
     fillForm();
     changed();
+    $('vouchers').lastElementChild.querySelector('input').focus();
   });
   $('reset').addEventListener('click', () => {
     settings = copy(DEFAULTS);
+    clearBrand();
     fillForm();
     changed();
   });
@@ -929,8 +1084,8 @@
   }).observe($('headline'));
   $('mini').addEventListener('click', () => window.scrollTo({ top: 0 }));
 
-  for (const note of document.querySelectorAll('[data-needs-server]')) note.hidden = !fromFile;
-  for (const button of document.querySelectorAll('[data-ai]')) button.disabled = fromFile;
+  $('upload').hidden = fromFile;
+  $('upload-offline').hidden = !fromFile;
   fillForm();
   render();
   loadPrices();
