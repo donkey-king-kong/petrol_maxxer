@@ -123,8 +123,11 @@ Shown in this order, leaving out what cannot be worked out:
 - Results stay hidden until a brand and at least one complete discount are entered. Until then a checklist says what is missing. After that they update as you type.
 - If prices cannot be loaded, Brand and Grade are hidden and cost per litre is left out, never guessed.
 - Grade, card discount type and "How discounts are applied" are segmented controls, built on radio buttons.
-- Under `file://`, Brand, Grade and image upload are hidden and everything else works.
-- Draw the chart as inline SVG, with the optimum marked.
+- The receipt check is one card with a "Photo" or "Type it in" switch. Typing asks for pump amount, amount paid and litres; the four discount fields sit under a closed "Add discounts from the receipt" row. Blank fields have no placeholder and mean not known.
+- A photo read fills the typed view and opens the discount row if any discount was found. A read that finds nothing leaves typed numbers alone.
+- A line under the answer names the price used, built from the price data. The note under Petrol does not repeat it.
+- Under `file://`, Brand, Grade and the Photo view are hidden and everything else works.
+- Draw the chart as inline SVG, with the optimum marked. Its label sits in a band below the curve with no gridlines, and is hidden while another point is being read.
 - Insert user and server text with `textContent`, never `innerHTML`.
 
 ## Commit order

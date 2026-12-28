@@ -27,7 +27,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 - A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It repeats the best single fill, assumes the card discount works on every visit, and is not guaranteed to be the best overall.
 - Pick a brand and grade, and today's pump price is looked up for you.
 - Results appear once a brand and at least one discount are filled in. Fills are limited to 45 L, and the answer says how much room it needs in the tank.
-- Check a receipt: cost per litre paid, whether the fill was optimal, discounts missed, which calculation order it used and any line that does not add up. Type the numbers in, or upload a photo and correct what was read.
+- Check a receipt: cost per litre paid, whether the fill was optimal, discounts missed, which calculation order it used and any line that does not add up. Upload a photo and correct what was read, or type in three numbers: pump amount, amount paid and litres. The discounts on the receipt are optional and add the line and order checks.
 
 ## Receipt photos
 
@@ -37,7 +37,7 @@ The photo is shrunk in your browser to at most 2000px and re-saved as JPEG, whic
 
 Source: Shell and Caltex, compiled by [Numbers.sg](https://numbers.sg/prices/petrol/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-**Only Shell and Caltex are covered.** For SPC, Esso and Sinopec the cost per litre is an estimate from the average Shell and Caltex price for that grade, and is labelled as one. The best amount to pump does not depend on the price, unless the 45 L limit is reached. These are listed pump prices before discounts, cached for 6 hours.
+**Only Shell and Caltex are covered.** For SPC, Esso and Sinopec the cost per litre is an estimate from the average Shell and Caltex price for that grade, or the one price if only one of them sells it. A line under the answer says which price was used. The best amount to pump does not depend on the price, unless the 45 L limit is reached. These are listed pump prices before discounts, cached for 6 hours.
 
 ## Calculation order
 

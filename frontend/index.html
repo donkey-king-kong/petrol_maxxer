@@ -147,13 +147,15 @@
   fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 
   /* Receipt photo */
-  #drop.over { outline: 2px solid var(--accent); }
+  #drop.over { outline: 2px solid var(--accent); outline-offset: -2px; }
   .photo { display: flex; align-items: center; gap: 16px; padding: 12px 16px; }
   .photo > div { display: grid; gap: 4px; justify-items: start; }
   #thumb { width: 72px; max-height: 104px; object-fit: cover; border-radius: 8px; }
-  #read-status { margin: 8px 16px 0; font-size: .9375rem; }
-  #read-status:empty { display: none; }
-  #receipt-check { margin-top: 12px; }
+  /* Stays rendered when empty, so screen readers announce what appears in it. */
+  #read-status { margin: 8px 16px 0; font-size: .9375rem; color: var(--label-2); }
+  #read-status:empty { margin: 0; }
+  #read-status.bad { color: var(--red); }
+  summary .hint { margin-left: auto; color: var(--label-2); font-size: .9375rem; }
 
   /* Results */
   .panel { background: var(--cell); border-radius: 18px; padding: 20px; min-width: 0; }
@@ -166,6 +168,7 @@
   #figures dt { color: var(--label-2); font-size: .8125rem; }
   #figures dd { margin: 2px 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; }
   @media (min-width: 1000px) { #figures { grid-template-columns: none; grid-auto-flow: column; justify-content: space-between; } }
+  #price-line { margin-top: 12px; }
   .note { display: flex; gap: 8px; align-items: flex-start; color: var(--label-2); font-size: .9375rem; margin-top: 16px; }
   .note .icon { color: var(--amber); }
   #empty { min-height: 200px; display: grid; align-content: center; gap: 16px; }
@@ -201,7 +204,7 @@
   .split-bar i { display: block; min-width: 3px; transition: flex-grow .35s cubic-bezier(.32, .72, 0, 1); }
   .receipt div { display: flex; align-items: center; gap: 10px; padding: 7px 0; }
   .receipt div + div { border-top: .5px solid var(--separator); }
-  .receipt div > :last-child { margin-left: auto; }
+  .receipt div > :last-child { margin-left: auto; white-space: nowrap; }
   .receipt .total { font-weight: 600; }
   .receipt i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
   .part-1 { background: var(--accent); } .part-2 { background: var(--part-2); } .part-3 { background: var(--part-3); } .part-4 { background: var(--part-4); }
@@ -220,7 +223,7 @@
   .chart .optimum { fill: var(--accent); stroke: var(--cell); stroke-width: 3; }
   .chart .cursor-dot { fill: var(--label); stroke: var(--cell); stroke-width: 2; }
   .chart .cursor-line { stroke: var(--off); }
-  .chart .optimum-label { fill: var(--label); font-weight: 600; stroke: var(--cell); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
+  .chart .optimum-label { fill: var(--label); font-weight: 600; }
 
   ul.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   ul.checks > li { display: flex; gap: 10px; align-items: flex-start; }
@@ -252,6 +255,7 @@
     <div id="answer" hidden>
       <p id="headline"></p>
       <dl id="figures"></dl>
+      <p id="price-line" class="muted"></p>
       <p id="dead-zone" class="note" hidden></p>
     </div>
   </section>
@@ -339,24 +343,33 @@
 
   <section class="block" id="check">
     <h2>Check a receipt</h2>
-    <div class="group" id="drop">
-      <input type="file" id="file" accept="image/png,image/jpeg" hidden>
-      <div class="photo" id="chosen" hidden>
-        <img id="thumb" alt="Chosen receipt">
-        <div>
-          <button type="button" id="read" class="filled">Read receipt</button>
-          <button type="button" id="remove-image" class="plain">Remove photo</button>
+    <div class="group">
+      <fieldset class="row stack" id="receipt-mode">
+        <legend class="sr-only">How to add the receipt</legend>
+        <div class="segments">
+          <label><input type="radio" name="receipt-mode" value="photo"><span>Photo</span></label>
+          <label><input type="radio" name="receipt-mode" value="typed"><span>Type it in</span></label>
         </div>
+      </fieldset>
+      <div class="rows" id="drop">
+        <input type="file" id="file" accept="image/png,image/jpeg" hidden>
+        <div class="photo" id="chosen" hidden>
+          <img id="thumb" alt="Chosen receipt">
+          <div>
+            <button type="button" id="read" class="filled">Read receipt</button>
+            <button type="button" id="remove-image" class="plain">Remove photo</button>
+          </div>
+        </div>
+        <button type="button" id="choose" class="row"></button>
       </div>
-      <button type="button" id="choose" class="row"></button>
-      <button type="button" id="manual" class="row"></button>
+      <form id="receipt-fields" class="rows" autocomplete="off" novalidate>
+        <details class="rows" id="discount-fields">
+          <summary class="row"><span>Add discounts from the receipt</span><span class="hint">Optional</span></summary>
+        </details>
+      </form>
     </div>
     <p id="upload-note" class="foot">PNG or JPEG. Photos are sent to DeepSeek, so cover any card number first.</p>
     <p id="read-status" role="status"></p>
-    <div id="receipt-check" hidden>
-      <form id="receipt-fields" class="group" autocomplete="off" novalidate></form>
-      <p class="foot" id="receipt-meta"></p>
-    </div>
   </section>
 
   <button type="button" id="reset" class="plain">Clear all</button>
@@ -475,7 +488,6 @@
     plus: 'M12 5v14M5 12h14',
     minus: 'M5 12h14',
     photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
-    pencil: 'M4 20l1-4L16 5l3 3L8 19zM13.5 7.5l3 3',
   };
 
   // Decorative: the meaning is always also given in text.
@@ -615,14 +627,28 @@
     return { value, estimated: true, from: rows.map((p) => p.brand).sort().reverse().join(' and ') };
   }
 
+  // Under the Petrol card: only what the line under the answer does not say.
   function showPrice() {
-    const name = `${settings.brand} ${GRADES[settings.grade]}`;
     let text = '';
     if (priceState === 'failed') text = 'Live prices are unavailable, so cost per litre is not shown. The best amount to pump is the same at any price, for fills up to 45 L.';
-    else if (price && price.estimated) text = `Estimated at $${price.value.toFixed(2)}/L from ${price.from}, as ${settings.brand} prices are not available. The best amount to pump is the same at any price, for fills up to 45 L.`;
-    else if (price) text = `${name} is $${price.value.toFixed(2)}/L before discounts, unchanged since ${day(price.since)}.`;
+    else if (price && price.estimated) text = 'The best amount to pump is the same at any price, for fills up to 45 L.';
+    else if (price) text = `Price unchanged since ${day(price.since)}.`;
     if (price && stale) text += ` Last checked ${stale}.`;
     $('price-note').textContent = text;
+  }
+
+  // Under the answer: which price the cost per litre came from.
+  function renderPriceLine() {
+    $('price-line').hidden = !price;
+    if (!price) return;
+    const grade = GRADES[settings.grade];
+    const amount = `$${price.value.toFixed(2)}/L`;
+    let text = `Based on ${settings.brand} ${grade} at ${amount} before discounts.`;
+    if (price.estimated) {
+      const averaged = price.from.includes(' and ');
+      text = `Estimated from the ${averaged ? 'average ' : ''}${price.from} ${grade} price, ${amount}. There is no live ${settings.brand} price.`;
+    }
+    $('price-line').textContent = text;
   }
 
   // What is still needed before there is anything to show on the right.
@@ -759,23 +785,24 @@
     const points = O.chartSeries(active);
     $('chart-readout').textContent = '';
     if (points.length < 2) return $('chart').replaceChildren();
-    const W = Math.max(280, $('chart').clientWidth), H = 280, left = 48, right = 12, top = 12, bottom = 44;
+    // Under the curve: a band for the best point's label, then the pump amounts.
+    const W = Math.max(280, $('chart').clientWidth), H = 300, left = 48, right = 20, top = 12;
+    const base = H - 72; // where the lowest cost sits
     const x0 = points[0].P;
     const x1 = points[points.length - 1].P;
     const values = points.map((p) => p.costPerLitre);
-    let y0 = Math.min(...values);
+    const y0 = Math.min(...values);
     let y1 = Math.max(...values);
-    const pad = y1 - y0 > 1e-6 ? (y1 - y0) * 0.08 : 0.1; // a flat line still differs by rounding noise
-    y0 -= pad * 2; // room for the label under the best point
-    y1 += pad;
+    y1 += y1 - y0 > 1e-6 ? (y1 - y0) * 0.08 : 0.1; // a flat line still differs by rounding noise
     const x = (P) => left + ((P - x0) / (x1 - x0 || 1)) * (W - left - right);
-    const y = (c) => top + ((y1 - c) / (y1 - y0)) * (H - top - bottom);
+    const y = (c) => top + ((y1 - c) / (y1 - y0)) * (base - top);
 
     const chart = svg('svg', {
       class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: '0',
       'aria-label': `Cost per litre against pump amount. Lowest is $${best.costPerLitre.toFixed(3)} at ${money(best.P)}. Use the arrow keys to read other amounts.`,
     });
-    const down = ticks(y0, y1, 5);
+    // Ticks start at the lowest cost, so no gridline runs through the label's band.
+    const down = ticks(y0, y1, 4);
     const digits = Math.max(2, Math.ceil(-Math.log10(down.step) - 1e-9));
     for (const value of down.list) {
       chart.append(svg('line', { class: 'grid-line', x1: left, x2: W - right, y1: y(value), y2: y(value) }));
@@ -783,7 +810,7 @@
     }
     const across = ticks(x0, x1, W < 420 ? 4 : 8);
     for (const P of across.list) {
-      chart.append(svg('text', { x: Math.min(x(P), W - 20), y: H - 26, 'text-anchor': 'middle' }, '$' + +P.toFixed(2)));
+      chart.append(svg('text', { x: x(P), y: H - 26, 'text-anchor': 'middle' }, '$' + +P.toFixed(2)));
     }
     chart.append(svg('text', { x: W - right, y: H - 6, 'text-anchor': 'end' }, 'Pump amount'));
     chart.append(svg('path', {
@@ -791,22 +818,36 @@
       d: points.map((p, i) => `${i ? 'L' : 'M'}${x(p.P).toFixed(1)} ${y(p.costPerLitre).toFixed(1)}`).join(''),
     }));
     chart.append(svg('circle', { class: 'optimum', cx: x(best.P), cy: y(best.costPerLitre), r: 6 }));
-    const nearRight = x(best.P) + 130 > W; // keep the label inside the chart
-    chart.append(svg('text', {
-      class: 'optimum-label', x: x(best.P) + (nearRight ? -10 : 10), y: y(best.costPerLitre) + 18,
-      'text-anchor': nearRight ? 'end' : 'start',
-    }, `${money(best.P)} · $${best.costPerLitre.toFixed(3)}/L`));
-    const guide = svg('line', { class: 'cursor-line', y1: top, y2: H - bottom, visibility: 'hidden' });
+    const label = svg('text', { class: 'optimum-label', y: base + 24, 'text-anchor': 'middle' },
+      `${money(best.P)} · $${best.costPerLitre.toFixed(3)}/L`);
+    const guide = svg('line', { class: 'cursor-line', y1: top, y2: base, visibility: 'hidden' });
     const dot = svg('circle', { class: 'cursor-dot', r: 4, visibility: 'hidden' });
-    chart.append(guide, dot);
-    let index = points.findIndex((p) => p.P >= best.P - 1e-9);
+    chart.append(label, guide, dot);
+    $('chart').replaceChildren(chart);
+    // Centred under the point, held inside the chart. Measured, so it must be on the page.
+    const half = label.getComputedTextLength() / 2 + 2;
+    label.setAttribute('x', Math.min(W - half, Math.max(half, x(best.P))));
+
+    const bestIndex = points.findIndex((p) => p.P >= best.P - 1e-9);
+    let index = bestIndex;
+    const show = (node, attrs) => {
+      for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    };
     const read = (i) => {
       index = Math.max(0, Math.min(points.length - 1, i));
       const { P, costPerLitre } = points[index];
-      for (const [key, value] of [['x1', x(P)], ['x2', x(P)], ['visibility', 'visible']]) guide.setAttribute(key, value);
-      for (const [key, value] of [['cx', x(P)], ['cy', y(costPerLitre)], ['visibility', 'visible']]) dot.setAttribute(key, value);
+      show(guide, { x1: x(P), x2: x(P), visibility: 'visible' });
+      show(dot, { cx: x(P), cy: y(costPerLitre), visibility: 'visible' });
+      show(label, { visibility: 'hidden' });
       $('chart-readout').textContent = `Pump ${money(P)}: $${costPerLitre.toFixed(3)}/L`;
     };
+    const rest = () => {
+      index = bestIndex;
+      for (const node of [guide, dot]) show(node, { visibility: 'hidden' });
+      show(label, { visibility: 'visible' });
+      $('chart-readout').textContent = `Best: ${money(best.P)} at $${best.costPerLitre.toFixed(3)}/L`;
+    };
+    rest();
     const point = (event) => {
       const box = chart.getBoundingClientRect();
       const P = x0 + ((((event.clientX - box.left) / box.width) * W - left) / (W - left - right)) * (x1 - x0);
@@ -816,13 +857,15 @@
     };
     chart.addEventListener('pointerdown', point);
     chart.addEventListener('pointermove', point);
+    // A mouse click keeps hovering; a lifted finger does not.
+    chart.addEventListener('pointerup', (event) => { if (event.pointerType !== 'mouse') rest(); });
+    for (const type of ['pointerleave', 'pointercancel', 'blur']) chart.addEventListener(type, rest);
     chart.addEventListener('keydown', (event) => {
       const step = { ArrowLeft: -1, ArrowRight: 1, PageDown: -50, PageUp: 50, Home: -points.length, End: points.length }[event.key];
       if (!step) return;
       event.preventDefault();
       read(index + step);
     });
-    $('chart').replaceChildren(chart);
   }
 
   function renderPlan() {
@@ -881,6 +924,7 @@
     $('headline').replaceChildren(...headlineFor(best));
     $('mini').textContent = best.flat ? `Any amount, ${off(best.savingsRate)} off` : `Pump ${money(best.P)}, pay ${money(best.final)}`;
     renderFigures(best);
+    renderPriceLine();
     renderDeadZone(best);
     $('table').classList.toggle('no-price', !price);
     $('rate-head').textContent = price && price.estimated ? 'Est. per litre' : 'Per litre';
@@ -904,7 +948,7 @@
         ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
         : undefined);
     } catch (error) {
-      throw new Error('The server is not reachable. Enter the numbers manually.');
+      throw new Error('The server is not reachable. Use Type it in instead.');
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
@@ -952,11 +996,39 @@
   let image = null; // JPEG data URL ready to send
   let imageNumber = 0; // bumps when the image changes, so a late reply is ignored
 
-  $('receipt-fields').append(...RECEIPT_FIELDS.map(([name, label, isMoney]) => {
-    const row = dollarRow(label, { name, step: isMoney ? '0.01' : '0.001' });
+  const MAIN_FIELDS = ['gross', 'final_total', 'litres']; // all the result needs; the rest are discounts
+  const fieldRow = ([name, label, isMoney]) => {
+    // No placeholder: blank means not known, and must not look like a zero.
+    const row = dollarRow(label, { name, step: isMoney ? '0.01' : '0.001', placeholder: '' });
     if (!isMoney) row.querySelector('.value > span').replaceWith();
     return row;
-  }));
+  };
+  $('discount-fields').before(...MAIN_FIELDS.map((main) => fieldRow(RECEIPT_FIELDS.find(([name]) => name === main))));
+  $('discount-fields').append(...RECEIPT_FIELDS.filter(([name]) => !MAIN_FIELDS.includes(name)).map(fieldRow));
+
+  // Each view keeps its own message, so switching back shows it again.
+  let view = 'photo';
+  const notes = { photo: ['', ''], typed: ['', ''] };
+
+  function showNote(where) {
+    const [text, cls] = notes[where];
+    $('read-status').textContent = text;
+    $('read-status').className = cls;
+  }
+
+  function say(where, text, cls = '') {
+    notes[where] = [text, cls];
+    showNote(where);
+  }
+
+  function showView(next) {
+    view = next;
+    for (const input of $('receipt-mode').querySelectorAll('input')) input.checked = input.value === next;
+    $('drop').hidden = next !== 'photo';
+    $('upload-note').hidden = next !== 'photo';
+    $('receipt-fields').hidden = next !== 'typed';
+    showNote(next);
+  }
 
   function receiptValues() {
     return Object.fromEntries(RECEIPT_FIELDS.map(([name]) => {
@@ -1006,6 +1078,7 @@
           settings.order = a.order.used;
           fillForm();
           changed();
+          showView('typed');
           $('receipt-fields').elements.gross.focus({ preventScroll: true });
         });
         items.push(item(false, `${text}. Your settings take it off ${ORDER_NAMES[settings.order]}.`, el('div', null, button)));
@@ -1022,7 +1095,7 @@
 
   function renderInsights() {
     const r = receiptValues();
-    const any = !$('receipt-check').hidden && Object.values(r).some((x) => x !== null);
+    const any = Object.values(r).some((x) => x !== null);
     $('receipt-panel').hidden = !any;
     if (!any) return;
     // The receipt has its own price, and discounts are only compared once they are filled in.
@@ -1037,14 +1110,21 @@
   }
 
   function showReceipt(data) {
-    for (const [name] of RECEIPT_FIELDS) $('receipt-fields').elements[name].value = (data && data[name]) ?? '';
-    for (const input of $('receipt-fields').elements) fit(input);
-    const printed = data ? [data.brand, data.grade, data.date].filter(Boolean).join(', ') : '';
-    $('receipt-meta').textContent = data
-      ? `Check these against your receipt, as photos can be misread.${printed ? ` Also printed: ${printed}.` : ''}` : '';
-    $('receipt-check').hidden = false;
-    $('manual').hidden = true;
+    // Where focus is before the photo view is hidden. Do not pull it from another part of the page.
+    const takeFocus = document.activeElement === document.body || $('check').contains(document.activeElement);
+    const has = ([name]) => data[name] !== null;
+    const found = RECEIPT_FIELDS.some(has);
+    if (found) { // an unreadable photo leaves typed numbers alone
+      for (const [name] of RECEIPT_FIELDS) $('receipt-fields').elements[name].value = data[name] ?? '';
+      for (const input of $('receipt-fields').querySelectorAll('input')) fit(input);
+      if (RECEIPT_FIELDS.some((f) => !MAIN_FIELDS.includes(f[0]) && has(f))) $('discount-fields').open = true;
+    }
+    const printed = [data.brand, data.grade, data.date].filter(Boolean).join(', ');
+    showView('typed');
+    say('typed', (found ? 'Check these against your receipt, as photos can be misread.' : 'No numbers could be read from that photo. Type them in above.')
+      + (printed ? ` Also printed: ${printed}.` : ''));
     renderInsights();
+    if (takeFocus) $('receipt-fields').elements.gross.focus({ preventScroll: true });
   }
 
   function setImage(url) {
@@ -1054,14 +1134,11 @@
     $('read').disabled = false;
     if (url) $('thumb').src = url; else $('thumb').removeAttribute('src');
     $('choose').replaceChildren(icon('photo'), url ? 'Choose another photo' : 'Choose a photo');
-    $('read-status').textContent = '';
-    $('read-status').className = '';
+    notes.photo = ['', ''];
+    if (view === 'photo') showNote('photo');
   }
 
-  function fail(message) {
-    $('read-status').textContent = message;
-    $('read-status').className = 'bad';
-  }
+  const fail = (message) => say('photo', message, 'bad');
 
   // Redrawn and re-encoded before upload: smaller, and the location data is gone.
   async function takeFile(file) {
@@ -1115,24 +1192,19 @@
   $('read').addEventListener('click', async () => {
     const number = imageNumber;
     $('read').disabled = true;
-    $('read-status').className = '';
-    $('read-status').textContent = 'Reading the receipt…';
+    say('photo', 'Reading the receipt…');
     try {
       const data = await api('/api/read-receipt', { image });
       if (number !== imageNumber) return;
+      say('photo', '');
       showReceipt(data);
-      const found = RECEIPT_FIELDS.some(([name]) => data[name] !== null);
-      $('read-status').textContent = found ? '' : 'No numbers could be read. Enter them below.';
     } catch (error) {
       if (number === imageNumber) fail(error.message);
     } finally {
       if (number === imageNumber) $('read').disabled = false;
     }
   });
-  $('manual').addEventListener('click', () => {
-    showReceipt(null);
-    $('receipt-fields').elements.gross.focus();
-  });
+  $('receipt-mode').addEventListener('change', (event) => showView(event.target.value));
   $('receipt-fields').addEventListener('input', (event) => {
     fit(event.target);
     renderInsights();
@@ -1192,9 +1264,8 @@
   $('mini').addEventListener('click', () => window.scrollTo({ top: 0 }));
 
   setImage(null);
-  $('manual').replaceChildren(icon('pencil'), 'Enter the numbers');
-  $('choose').hidden = fromFile;
-  if (fromFile) $('upload-note').textContent = 'Reading a photo needs the server.';
+  $('receipt-mode').hidden = fromFile; // reading a photo needs the server
+  showView(fromFile ? 'typed' : 'photo');
   showPriceRows();
   fillForm();
   render();
