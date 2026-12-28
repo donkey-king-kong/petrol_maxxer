@@ -1,14 +1,20 @@
 """FastAPI app: the /api routes, then the static frontend."""
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from backend.config import ROOT, load_config
 from backend.deepseek import DeepSeekClient, DeepSeekError, NotConfigured
 from backend.prices import PriceError, get_prices
+from backend.promo import parse_promo
 
 app = FastAPI(title="petrol_maxxer")
+
+
+class PastedText(BaseModel):
+    text: str = Field(min_length=1, max_length=5000)
 
 
 def get_client() -> DeepSeekClient:
@@ -42,6 +48,11 @@ def api_prices():
     except NotConfigured:
         client = None
     return get_prices(client)
+
+
+@app.post("/api/parse-promo")
+def api_parse_promo(body: PastedText, client: DeepSeekClient = Depends(get_client)):
+    return parse_promo(body.text, client)
 
 
 # Only frontend/ is served. Keep this last so it does not shadow /api.
