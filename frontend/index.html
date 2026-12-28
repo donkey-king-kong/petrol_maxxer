@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>petrol_maxxer</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #fff; --text: #16191d; --muted: #5c6570; --line: #d9dde3;
+    --accent: #0b6e4f; --accent-text: #fff; --bad: #b3261e; --warn-bg: #fff3d6; --warn-text: #6b4a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111316; --card: #1b1e23; --text: #eceef1; --muted: #9aa3ae; --line: #31363e;
+      --accent: #4cc99d; --accent-text: #06231a; --bad: #ff8a80; --warn-bg: #3a2f12; --warn-text: #ffd97a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 1rem; margin: 4px 0 10px; color: var(--muted); }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  section, details.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  details.card > summary { font-weight: 600; cursor: pointer; }
+  details.card[open] > summary { margin-bottom: 10px; }
+  p { margin: 6px 0; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); font-size: .88rem; }
+  .warn { background: var(--warn-bg); color: var(--warn-text); border-radius: 8px; padding: 8px 10px; font-size: .9rem; }
+  .bad, .error { color: var(--bad); }
+  .error { display: block; font-size: .8rem; }
+  [hidden] { display: none !important; }
+  #headline { font-size: 1.55rem; font-weight: 700; line-height: 1.25; margin: 0; }
+  label { display: block; font-size: .85rem; color: var(--muted); }
+  input, select, textarea, button { font: inherit; color: var(--text); }
+  input, select, textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+  input[type=checkbox] { width: auto; margin-right: 6px; }
+  [aria-invalid=true] { border-color: var(--bad); }
+  button { background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button.plain { background: none; color: var(--accent); border: 1px solid var(--line); }
+  button:disabled { opacity: .5; cursor: default; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; align-items: end; margin-bottom: 10px; }
+  .voucher { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: start; margin-bottom: 8px; }
+  .voucher button { margin-top: 21px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.best td { font-weight: 700; }
+  tr.chosen td { background: var(--bg); }
+  td button { padding: 2px 8px; }
+  .receipt { max-width: 340px; font: .9rem/1.7 ui-monospace, Menlo, monospace; }
+  .receipt div { display: flex; justify-content: space-between; gap: 12px; }
+  .receipt .total { border-top: 1px dashed var(--muted); }
+  svg { width: 100%; height: auto; display: block; }
+  svg text { fill: var(--muted); font-size: 12px; }
+  svg .grid-line { stroke: var(--line); }
+  svg .series { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+  svg .optimum { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+  svg .optimum-label { fill: var(--text); font-weight: 700; }
+  ul { margin: 8px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>petrol_maxxer · lowest cost per litre</h1>
+
+  <section aria-live="polite">
+    <p id="headline">Calculating…</p>
+    <p id="subline" class="muted"></p>
+    <p id="dead-zone" class="warn" hidden></p>
+    <p id="explanation"></p>
+    <button type="button" id="explain" class="plain" data-ai>Explain why</button>
+    <p class="muted" data-needs-server hidden>The explanation needs the server.</p>
+  </section>
+
+  <form id="settings" autocomplete="off" novalidate>
+    <section>
+      <h2>Price and discounts</h2>
+      <div class="grid">
+        <label>Pump price ($/L)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="pricePerLitre"><span class="error"></span></label>
+        <label>Kiosk discount (%)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="kioskRate"><span class="error"></span></label>
+        <label>Tank space (litres)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="maxLitres"><span class="error"></span></label>
+      </div>
+
+      <h2>Vouchers</h2>
+      <div id="vouchers"></div>
+      <button type="button" id="add-voucher" class="plain">+ Add voucher</button>
+    </section>
+
+    <section>
+      <h2><label style="font-size:inherit;color:inherit"><input type="checkbox" data-key="card.enabled">Card discount</label></h2>
+      <div class="grid" id="card-fields">
+        <label>Type<select data-key="card.type"><option value="fixed">Fixed $</option><option value="percent">Percent</option></select></label>
+        <label><span id="amount-label">Amount ($)</span><input type="number" step="0.01" min="0" inputmode="decimal" data-key="card.amount"><span class="error"></span></label>
+        <label>Min final spend ($)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="card.minFinalSpend"><span class="error"></span></label>
+        <label id="cap-field">Cap ($, blank = none)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="card.cap"><span class="error"></span></label>
+      </div>
+    </section>
+
+    <details class="card">
+      <summary>Calculation order</summary>
+      <div class="grid">
+        <label>Order<select data-key="order">
+          <option value="vouchers_first">Vouchers → Kiosk % → Card</option>
+          <option value="kiosk_first">Kiosk % → Vouchers → Card</option>
+        </select></label>
+        <label>Voucher min spend is checked against<select data-key="minSpendBasis">
+          <option value="gross">Gross pump amount</option>
+          <option value="after_kiosk">Amount after kiosk %</option>
+        </select></label>
+      </div>
+      <button type="button" id="reset" class="plain">Reset to defaults</button>
+    </details>
+  </form>
+
+  <details class="card">
+    <summary>Latest pump prices (Shell and Caltex)</summary>
+    <p class="muted" data-needs-server hidden>Fetching prices needs the server. Type your price in above.</p>
+    <p id="price-status" class="muted"></p>
+    <div id="price-picker" hidden>
+      <div class="grid">
+        <label>Grade<select id="grade"></select></label>
+        <label>Brand<select id="brand"></select></label>
+        <button type="button" id="use-price">Use this price</button>
+      </div>
+      <p id="price-info" class="muted"></p>
+    </div>
+    <p class="muted">SPC, Esso and Sinopec are not covered: type their price in above.</p>
+    <p class="muted">Source: Shell and Caltex, compiled by
+      <a href="https://numbers.sg/prices/petrol/" target="_blank" rel="noopener">Numbers.sg</a>,
+      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+  </details>
+
+  <section id="breakdown-section">
+    <h2>Receipt for this fill</h2>
+    <div id="breakdown" class="receipt"></div>
+  </section>
+
+  <section id="table-section">
+    <h2>Best fill for each voucher choice</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Vouchers</th><th>Pump</th><th>Coupons</th><th>Kiosk</th><th>Card</th><th>Pay</th><th>Litres</th><th>$/L</th><th>Saved</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="muted">Tap a row’s vouchers to see its receipt. ⚠ means a voucher is used but the card minimum is missed.</p>
+  </section>
+
+  <section id="chart-section">
+    <h2>Cost per litre by pump amount</h2>
+    <div id="chart"></div>
+    <p class="muted">The cheapest voucher choice at each amount. The dot is the best fill.</p>
+  </section>
+
+  <section id="plan-section">
+    <h2>Plan all my vouchers</h2>
+    <div id="plan"></div>
+    <p class="muted">Assumes the card discount can be used on every visit. This repeats the best single fill (a greedy plan), which is not guaranteed to be the best overall.</p>
+  </section>
+
+  <details class="card">
+    <summary>Read a promo (AI)</summary>
+    <p class="muted" data-needs-server hidden>This needs the server.</p>
+    <label>Paste the promo text<textarea id="promo-text" rows="3" maxlength="5000"></textarea></label>
+    <p><button type="button" id="parse-promo" data-ai>Read promo</button></p>
+    <div id="promo-result"></div>
+  </details>
+
+  <details class="card">
+    <summary>Check a receipt (AI)</summary>
+    <p class="muted" data-needs-server hidden>This needs the server.</p>
+    <label>Paste the receipt text<textarea id="receipt-text" rows="7" maxlength="5000"></textarea></label>
+    <p class="muted">The text is sent to DeepSeek. Runs of 12 or more digits (such as card numbers) are masked first.</p>
+    <p><button type="button" id="check-receipt" data-ai>Check receipt</button></p>
+    <div id="receipt-result"></div>
+  </details>
+</main>
+
+<script src="optimizer.js"></script>
+<script>
+'use strict';
+(function () {
+  const O = window.Optimizer;
+  const STORE = 'petrol_maxxer.settings';
+  const DEFAULTS = {
+    pricePerLitre: 3.56, kioskRate: 0.23,
+    vouchers: [{ value: 4, minSpend: 50, qty: 2 }],
+    card: { enabled: true, type: 'fixed', amount: 3, minFinalSpend: 50, cap: null },
+    maxLitres: 45, order: 'vouchers_first', minSpendBasis: 'gross',
+  };
+  const fromFile = location.protocol === 'file:';
+
+  const $ = (id) => document.getElementById(id);
+  const money = (x) => '$' + x.toFixed(2);
+  const percent = (rate) => +(rate * 100).toFixed(4) + '%';
+  const off = (rate) => (rate * 100).toFixed(2) + '%';
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+
+  // Text is only ever added as text nodes.
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
+    node.append(...children.filter((c) => c !== null && c !== undefined));
+    return node;
+  }
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE));
+      if (saved && Array.isArray(saved.vouchers) && saved.card) {
+        // JSON stores NaN as null.
+        const number = (x) => (x === null ? NaN : x);
+        for (const key of ['pricePerLitre', 'kioskRate', 'maxLitres']) saved[key] = number(saved[key]);
+        for (const key of ['amount', 'minFinalSpend']) saved.card[key] = number(saved.card[key]);
+        for (const row of saved.vouchers) for (const key of Object.keys(row)) row[key] = number(row[key]);
+        return { ...copy(DEFAULTS), ...saved, card: { ...DEFAULTS.card, ...saved.card } };
+      }
+    } catch (error) { /* storage blocked or corrupt: use defaults */ }
+    return copy(DEFAULTS);
+  }
+
+  let settings = load();
+  let chosen = null; // combo key picked in the table; null follows the best
+  let outcome = null;
+  let version = 0; // bumps on every change, so late AI replies are ignored
+  let timer = null;
+
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch (error) { /* ignore */ }
+  }
+
+  function changed() {
+    version++;
+    chosen = null;
+    save();
+    for (const id of ['explanation', 'promo-result', 'receipt-result']) $(id).replaceChildren();
+    clearTimeout(timer);
+    timer = setTimeout(render, 200);
+  }
+
+  // ---- form ----
+
+  const isPercent = (key) => key === 'kioskRate' || (key === 'card.amount' && settings.card.type === 'percent');
+
+  function getValue(key) {
+    return key.split('.').reduce((o, part) => o[part], settings);
+  }
+
+  function setValue(key, value) {
+    const parts = key.split('.');
+    const last = parts.pop();
+    parts.reduce((o, part) => o[part], settings)[last] = value;
+  }
+
+  function fill(input) {
+    const value = getValue(input.dataset.key);
+    if (input.type === 'checkbox') input.checked = value;
+    else if (input.tagName === 'SELECT') input.value = value;
+    else if (value === null || Number.isNaN(value)) input.value = '';
+    else input.value = isPercent(input.dataset.key) ? +(value * 100).toFixed(6) : value;
+  }
+
+  function read(input) {
+    const key = input.dataset.key;
+    if (input.type === 'checkbox') return input.checked;
+    if (input.tagName === 'SELECT') return input.value;
+    if (input.value.trim() === '') return key === 'card.cap' ? null : NaN;
+    return isPercent(key) ? Number(input.value) / 100 : Number(input.value);
+  }
+
+  function voucherRow(i) {
+    const field = (name, label, step) => el('label', null, label,
+      el('input', { type: 'number', step, min: '0', inputmode: 'decimal', 'data-key': `vouchers.${i}.${name}` }),
+      el('span', { class: 'error' }));
+    const remove = el('button', { type: 'button', class: 'plain', 'aria-label': `Remove voucher ${i + 1}` }, '✕');
+    remove.addEventListener('click', () => {
+      settings.vouchers.splice(i, 1);
+      fillForm();
+      changed();
+    });
+    return el('div', { class: 'voucher' },
+      field('value', 'Value ($)', '0.01'), field('minSpend', 'Min spend ($)', '0.01'), field('qty', 'I have', '1'), remove);
+  }
+
+  function fillForm() {
+    $('vouchers').replaceChildren(...settings.vouchers.map((_, i) => voucherRow(i)));
+    for (const input of $('settings').querySelectorAll('[data-key]')) fill(input);
+    showCardFields();
+  }
+
+  function showCardFields() {
+    const percentType = settings.card.type === 'percent';
+    $('card-fields').hidden = !settings.card.enabled;
+    $('cap-field').hidden = !percentType;
+    $('amount-label').textContent = percentType ? 'Amount (%)' : 'Amount ($)';
+  }
+
+  function showErrors(errors) {
+    for (const input of $('settings').querySelectorAll('[data-key]')) {
+      const slot = input.parentElement.querySelector('.error');
+      if (!slot) continue;
+      const message = errors[input.dataset.key] || '';
+      slot.textContent = message;
+      input.setAttribute('aria-invalid', String(Boolean(message)));
+    }
+  }
+
+  // ---- results ----
+
+  const comboKey = (combo) => combo.join(',');
+
+  function comboLabel(combo) {
+    const parts = combo.map((n, i) => (n ? `${n} × ${money(settings.vouchers[i].value)}` : null)).filter(Boolean);
+    return parts.join(' + ') || 'None';
+  }
+
+  function headlineFor(best) {
+    const rate = `$${best.costPerLitre.toFixed(3)}/L (${off(best.savingsRate)} off)`;
+    const using = best.vouchersUsed ? `using ${plural(best.vouchersUsed, 'voucher')}` : 'using no vouchers';
+    if (best.flat) {
+      const range = best.P < O.maxPump(settings) - 1e-9
+        ? `from ${money(best.flatFrom)} to ${money(best.P)}`
+        : `from ${money(best.flatFrom)}`;
+      return `Pump any amount ${range}: same rate, ${rate}`;
+    }
+    return `Pump ${money(best.P)} ${using} → pay ${money(best.final)} → ${rate}`;
+  }
+
+  function renderReceipt(r) {
+    const line = (label, value, cls) => el('div', cls ? { class: cls } : null, el('span', null, label), el('span', null, value));
+    const coupons = line(`Coupons (${comboLabel(r.combo)})`, '−' + money(r.voucherTotal));
+    const kiosk = line(`Kiosk ${percent(settings.kioskRate)}`, '−' + money(r.kioskDiscount));
+    $('breakdown').replaceChildren(
+      line('Gross', money(r.gross)),
+      ...(settings.order === 'kiosk_first' ? [kiosk, coupons] : [coupons, kiosk]),
+      line('Total', money(r.beforeCard), 'total'),
+      line('Card discount', '−' + money(r.cardDiscount)),
+      line('You pay', money(r.final), 'total'),
+      line('Litres', r.litres.toFixed(3)),
+      line('Per litre', '$' + r.costPerLitre.toFixed(3)),
+    );
+  }
+
+  function renderTable() {
+    const { results, best } = outcome;
+    $('rows').replaceChildren(...results.map((r) => {
+      const key = comboKey(r.combo);
+      const pick = el('button', { type: 'button', class: 'plain' }, comboLabel(r.combo) + (r.deadZone ? ' ⚠' : ''));
+      pick.addEventListener('click', () => {
+        chosen = key;
+        renderTable();
+        renderChosen();
+      });
+      const classes = [r === best ? 'best' : '', key === (chosen ?? comboKey(best.combo)) ? 'chosen' : ''].join(' ').trim();
+      return el('tr', { class: classes }, el('td', null, pick),
+        ...[money(r.P), money(r.voucherTotal), money(r.kioskDiscount), money(r.cardDiscount), money(r.final),
+          r.litres.toFixed(3), '$' + r.costPerLitre.toFixed(3), off(r.savingsRate)].map((v) => el('td', null, v)));
+    }));
+  }
+
+  function renderChosen() {
+    renderReceipt(outcome.results.find((r) => comboKey(r.combo) === chosen) || outcome.best);
+  }
+
+  function renderDeadZone(best) {
+    const messages = [];
+    if (best.deadZone) messages.push('The best fill here uses vouchers but misses the card minimum.');
+    for (const r of outcome.results) {
+      const range = O.deadZoneRange(r.combo, settings);
+      if (!range) continue;
+      messages.push(`Dead zone with ${comboLabel(r.combo)}: ${money(range.from)} to ${money(range.to)} misses the card discount.`);
+      if (messages.length >= 3) break;
+    }
+    $('dead-zone').textContent = messages.join(' ');
+    $('dead-zone').hidden = !messages.length;
+  }
+
+  function svg(tag, attrs, text) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderChart(best) {
+    const points = O.chartSeries(settings);
+    if (points.length < 2) return $('chart').replaceChildren();
+    const W = Math.max(280, $('chart').clientWidth), H = 260, left = 48, right = 12, top = 22, bottom = 26;
+    const x0 = points[0].P;
+    const x1 = points[points.length - 1].P;
+    const values = points.map((p) => p.costPerLitre);
+    let y0 = Math.min(...values);
+    let y1 = Math.max(...values);
+    const pad = (y1 - y0) * 0.08 || 0.1;
+    y0 -= pad;
+    y1 += pad;
+    const x = (P) => left + ((P - x0) / (x1 - x0 || 1)) * (W - left - right);
+    const y = (c) => top + ((y1 - c) / (y1 - y0)) * (H - top - bottom);
+
+    const chart = svg('svg', {
+      viewBox: `0 0 ${W} ${H}`, role: 'img',
+      'aria-label': `Cost per litre against pump amount. Lowest is $${best.costPerLitre.toFixed(3)} at ${money(best.P)}.`,
+    });
+    for (let i = 0; i <= 4; i++) {
+      const value = y0 + ((y1 - y0) * i) / 4;
+      chart.append(svg('line', { class: 'grid-line', x1: left, x2: W - right, y1: y(value), y2: y(value) }));
+      chart.append(svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, '$' + value.toFixed(2)));
+      const P = x0 + ((x1 - x0) * i) / 4;
+      chart.append(svg('text', { x: x(P), y: H - 8, 'text-anchor': i === 4 ? 'end' : i === 0 ? 'start' : 'middle' }, '$' + P.toFixed(0)));
+    }
+    chart.append(svg('path', {
+      class: 'series',
+      d: points.map((p, i) => `${i ? 'L' : 'M'}${x(p.P).toFixed(1)} ${y(p.costPerLitre).toFixed(1)}`).join(''),
+    }));
+    chart.append(svg('circle', { class: 'optimum', cx: x(best.P), cy: y(best.costPerLitre), r: 6 }));
+    const nearRight = x(best.P) > W * 0.7;
+    chart.append(svg('text', {
+      class: 'optimum-label', x: x(best.P) + (nearRight ? -10 : 10), y: y(best.costPerLitre) + 16,
+      'text-anchor': nearRight ? 'end' : 'start',
+    }, `${money(best.P)} · $${best.costPerLitre.toFixed(3)}/L`));
+    $('chart').replaceChildren(chart);
+  }
+
+  function renderPlan() {
+    const plan = O.planVouchers(settings);
+    const nodes = [];
+    if (plan.visits.length) {
+      nodes.push(el('ol', null, ...plan.visits.map((v) =>
+        el('li', null, `Pump ${money(v.P)} with ${comboLabel(v.combo)} → pay ${money(v.final)} (save ${money(v.gross - v.final)})`))));
+      nodes.push(el('p', null, `${plural(plan.visits.length, 'visit')}, total saved ${money(plan.totalSaved)}.`));
+    } else {
+      nodes.push(el('p', null, plan.tooMany ? 'Too many voucher combinations to plan.' : 'No visit uses a voucher profitably.'));
+    }
+    if (!plan.tooMany && plan.unused.some((q) => q > 0)) {
+      nodes.push(el('p', { class: 'warn' }, `Not used: ${comboLabel(plan.unused)}.`));
+    }
+    $('plan').replaceChildren(...nodes);
+  }
+
+  function render() {
+    const errors = O.validate(settings);
+    showErrors(errors);
+    outcome = Object.keys(errors).length ? null : O.optimise(settings);
+    const best = outcome && outcome.best;
+
+    for (const id of ['breakdown-section', 'table-section', 'chart-section', 'plan-section']) $(id).hidden = !best;
+    $('explain').disabled = !best || fromFile;
+    $('subline').textContent = '';
+    $('dead-zone').hidden = true;
+
+    if (!best) {
+      $('headline').textContent = !outcome ? 'Check the highlighted fields.'
+        : outcome.tooMany ? `Over ${O.MAX_COMBOS} voucher combinations. Reduce the voucher quantities.`
+          : 'No fill fits in that tank space.';
+      return;
+    }
+    $('headline').textContent = headlineFor(best);
+    $('subline').textContent = `${best.litres.toFixed(3)} L`
+      + (best.vouchersUsed ? ` · ${comboLabel(best.combo)}` : '')
+      + (best.flat ? ` · e.g. ${money(best.P)} → pay ${money(best.final)}` : '');
+    renderDeadZone(best);
+    renderChosen();
+    renderTable();
+    renderChart(best);
+    renderPlan();
+  }
+
+  // ---- server ----
+
+  class NoServer extends Error {}
+
+  async function api(path, body) {
+    if (fromFile) throw new NoServer('This needs the server.');
+    let response;
+    try {
+      response = await fetch(path, body
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+        : undefined);
+    } catch (error) {
+      throw new NoServer('This needs the server, which is not reachable.');
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = data && typeof data.detail === 'string' ? data.detail : null;
+      throw new Error(detail || (response.status === 422 ? 'Check what you pasted and your settings.' : 'The request failed.'));
+    }
+    if (!data) throw new Error('The server sent an unreadable reply.');
+    return data;
+  }
+
+  // Runs a request from a button, showing errors in the target.
+  async function run(button, target, path, body, show) {
+    const startedAt = version;
+    button.disabled = true;
+    target.replaceChildren('Working…');
+    try {
+      const data = await api(path, body);
+      if (version === startedAt) show(data);
+    } catch (error) {
+      if (version === startedAt) target.replaceChildren(el('span', { class: 'bad' }, error.message));
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function facts() {
+    const best = outcome.best;
+    const result = {
+      'Pump amount': money(best.P),
+      'Vouchers used': String(best.vouchersUsed),
+      'Voucher total': money(best.voucherTotal),
+      'Kiosk discount': `${money(best.kioskDiscount)} (${percent(settings.kioskRate)})`,
+      'Card discount': money(best.cardDiscount),
+      'You pay': money(best.final),
+      'Litres': best.litres.toFixed(3),
+      'Cost per litre': '$' + best.costPerLitre.toFixed(3),
+      'Savings': off(best.savingsRate),
+    };
+    if (settings.card.enabled) result['Card minimum final spend'] = money(settings.card.minFinalSpend);
+    if (best.flat) result['Same rate for any amount from'] = money(best.flatFrom);
+    const next = outcome.results.filter((r) => r !== best).sort((a, b) => b.savingsRate - a.savingsRate)[0];
+    if (next) result['Next best option'] = `pump ${money(next.P)}, vouchers used ${next.vouchersUsed}, savings ${off(next.savingsRate)}`;
+    return result;
+  }
+
+  $('explain').addEventListener('click', () => {
+    if (!outcome || !outcome.best) return;
+    run($('explain'), $('explanation'), '/api/explain', { facts: facts() },
+      (data) => $('explanation').replaceChildren(data.explanation));
+  });
+
+  // ---- prices ----
+
+  let prices = null;
+  const day = (iso) => new Date(iso.length === 10 ? iso + 'T00:00:00' : iso)
+    .toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  const gradeName = (g) => ({ diesel: 'Diesel', premium: 'Premium' }[g] || g);
+
+  function selectedPrice() {
+    const grade = $('grade').value;
+    if ($('brand').value === '') {
+      const average = prices.averages.find((a) => a.grade === grade);
+      const rows = prices.prices.filter((p) => p.grade === grade);
+      return {
+        price: average.average_price_per_litre,
+        info: rows.map((p) => `${p.brand} price last changed ${day(p.as_of_date)}`).join(' · '),
+      };
+    }
+    const row = prices.prices.find((p) => p.grade === grade && p.brand === $('brand').value);
+    return { price: row.listed_price_per_litre, info: `Price last changed ${day(row.as_of_date)}` };
+  }
+
+  function showPrice() {
+    const { price, info } = selectedPrice();
+    $('price-info').textContent = `$${price}/L · ${info} · Checked ${day(prices.fetched_at)}`;
+  }
+
+  function showBrands() {
+    const average = prices.averages.find((a) => a.grade === $('grade').value);
+    const label = average.brands.length > 1 ? `Average of ${average.brands.join(' and ')}` : null;
+    $('brand').replaceChildren(
+      ...average.brands.map((b) => el('option', { value: b }, b)),
+      ...(label ? [el('option', { value: '' }, label)] : []));
+    showPrice();
+  }
+
+  async function loadPrices() {
+    if (fromFile) return;
+    $('price-status').textContent = 'Fetching prices…';
+    try {
+      prices = await api('/api/prices');
+      $('grade').replaceChildren(...prices.averages.map((a) => el('option', { value: a.grade }, gradeName(a.grade))));
+      if (prices.averages.some((a) => a.grade === '95')) $('grade').value = '95';
+      showBrands();
+      $('price-picker').hidden = false;
+      $('price-status').textContent = prices.stale
+        ? `Could not refresh: showing saved prices from ${day(prices.fetched_at)}.` : '';
+      $('price-status').className = prices.stale ? 'warn' : 'muted';
+    } catch (error) {
+      $('price-status').textContent = error.message;
+    }
+  }
+
+  $('grade').addEventListener('change', showBrands);
+  $('brand').addEventListener('change', showPrice);
+  $('use-price').addEventListener('click', () => {
+    settings.pricePerLitre = selectedPrice().price;
+    fillForm();
+    changed();
+  });
+
+  // ---- promo ----
+
+  const cardSummary = (card) => (!card.enabled ? 'off' : [
+    card.type === 'percent' ? `${percent(card.amount)} off` : `${money(card.amount)} off`,
+    `min final ${money(card.minFinalSpend)}`,
+    card.type === 'percent' ? (card.cap === null ? 'no cap' : `cap ${money(card.cap)}`) : null,
+  ].filter(Boolean).join(', '));
+
+  function showPromo(found) {
+    const next = copy(settings);
+    const lines = [];
+    for (const v of found.vouchers || []) {
+      next.vouchers.push({ value: v.value, minSpend: v.min_spend, qty: v.qty });
+      const assumed = [v.qty_assumed ? 'quantity not stated, assumed 1' : null,
+        v.min_spend_assumed ? 'no minimum spend stated, assumed $0' : null].filter(Boolean).join('; ');
+      lines.push(`Add voucher: ${money(v.value)} off, min ${money(v.min_spend)}, × ${v.qty}${assumed ? ` (${assumed})` : ''}`);
+    }
+    if (found.kiosk_rate !== undefined) {
+      next.kioskRate = found.kiosk_rate;
+      lines.push(`Kiosk discount: ${percent(settings.kioskRate)} → ${percent(found.kiosk_rate)}`);
+    }
+    if (found.card) {
+      const { type, amount, min_final_spend: minimum, cap } = found.card;
+      next.card.enabled = true;
+      if (type && type !== next.card.type) {
+        next.card.type = type;
+        next.card.amount = type === 'percent' ? next.card.amount / 100 : next.card.amount * 100;
+        next.card.cap = null;
+      }
+      if (amount !== undefined) next.card.amount = amount;
+      if (minimum !== undefined) next.card.minFinalSpend = minimum;
+      if (cap !== undefined) next.card.cap = cap;
+      lines.push(`Card: ${cardSummary(settings.card)} → ${cardSummary(next.card)}`);
+    }
+    if (!lines.length) return $('promo-result').replaceChildren('No discount terms found in that text.');
+    const apply = el('button', { type: 'button' }, 'Apply');
+    apply.addEventListener('click', () => {
+      settings = next;
+      fillForm();
+      changed();
+      $('promo-result').replaceChildren('Applied.');
+    });
+    $('promo-result').replaceChildren(el('ul', null, ...lines.map((t) => el('li', null, t))), apply);
+  }
+
+  $('parse-promo').addEventListener('click', () => {
+    const text = $('promo-text').value.trim();
+    if (!text) return;
+    run($('parse-promo'), $('promo-result'), '/api/parse-promo', { text }, showPromo);
+  });
+
+  // ---- receipt check ----
+
+  const FIELD_NAMES = {
+    gross: 'Gross', coupon_total: 'Coupons', kiosk_discount: 'Kiosk discount', total_before_card: 'Total',
+    card_discount: 'Card discount', final_total: 'Final', litres: 'Litres',
+  };
+
+  function showReceiptCheck(data) {
+    const amount = (field, x) => (x === null ? '?' : field === 'litres' ? x.toFixed(3) : money(x));
+    const items = data.checks.map((c) => el('li', c.ok ? null : { class: 'bad' },
+      `${c.ok ? '✓' : '✗'} ${FIELD_NAMES[c.field]} ${amount(c.field, c.receipt)}`
+      + (c.ok ? '' : ` (expected ${amount(c.field, c.expected)})`) + ` = ${c.explanation}`));
+    $('receipt-result').replaceChildren(
+      el('p', null, data.all_ok ? 'Every line matches your settings.' : 'Some lines do not match your settings.'),
+      el('ul', null, ...items),
+      ...(data.order_note ? [el('p', { class: 'warn' }, data.order_note)] : []));
+  }
+
+  $('check-receipt').addEventListener('click', () => {
+    const text = $('receipt-text').value.trim();
+    if (!text) return;
+    if (Object.keys(O.validate(settings)).length) {
+      $('receipt-result').replaceChildren(el('span', { class: 'bad' }, 'Fix the highlighted settings first.'));
+      return;
+    }
+    const sent = settings.card.enabled ? settings : { ...settings, card: { ...DEFAULTS.card, enabled: false } };
+    run($('check-receipt'), $('receipt-result'), '/api/parse-receipt', { text, settings: sent }, showReceiptCheck);
+  });
+
+  // ---- start ----
+
+  $('settings').addEventListener('submit', (event) => event.preventDefault());
+  $('settings').addEventListener('input', (event) => {
+    const input = event.target;
+    const key = input.dataset.key;
+    if (!key) return;
+    if (key === 'card.type' && input.value !== settings.card.type) {
+      // Keep the number on screen: $3 becomes 3%.
+      settings.card.amount = input.value === 'percent' ? settings.card.amount / 100 : settings.card.amount * 100;
+    }
+    setValue(key, read(input));
+    showCardFields();
+    changed();
+  });
+  $('add-voucher').addEventListener('click', () => {
+    settings.vouchers.push({ value: 4, minSpend: 50, qty: 1 });
+    fillForm();
+    changed();
+  });
+  $('reset').addEventListener('click', () => {
+    settings = copy(DEFAULTS);
+    fillForm();
+    changed();
+  });
+
+  let width = window.innerWidth;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === width || !outcome || !outcome.best) return;
+    width = window.innerWidth;
+    renderChart(outcome.best);
+  });
+
+  for (const note of document.querySelectorAll('[data-needs-server]')) note.hidden = !fromFile;
+  for (const button of document.querySelectorAll('[data-ai]')) button.disabled = fromFile;
+  fillForm();
+  render();
+  loadPrices();
+})();
+</script>
+</body>
+</html>

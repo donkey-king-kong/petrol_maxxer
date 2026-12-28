@@ -227,6 +227,21 @@
     }).filter((point) => Number.isFinite(point.costPerLitre));
   }
 
+  // Pump amounts where the combo's vouchers work but the card discount does not.
+  function deadZoneRange(combo, s) {
+    if (!vouchersUsed(combo) || !s.card.enabled) return null;
+    let from = 0;
+    let to = 0;
+    for (let cents = 1; cents <= maxCents(s); cents++) {
+      const r = computeFill(cents / 100, combo, s);
+      if (!r.eligible) continue;
+      if (r.cardApplied) break;
+      from = from || cents;
+      to = cents;
+    }
+    return from ? { from: from / 100, to: to / 100 } : null;
+  }
+
   // Returns { field: message } for every bad input.
   function validate(s) {
     const errors = {};
@@ -262,6 +277,7 @@
     optimise,
     planVouchers,
     chartSeries,
+    deadZoneRange,
     validate,
   };
   globalThis.Optimizer = Optimizer;

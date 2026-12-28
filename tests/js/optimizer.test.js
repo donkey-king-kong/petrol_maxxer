@@ -252,3 +252,11 @@ test('validation names the bad fields', () => {
     'pricePerLitre', 'vouchers.0.qty', 'vouchers.0.value',
   ]);
 });
+
+test('dead zone range is where a voucher is used but the card minimum is missed', () => {
+  assert.deepEqual(O.deadZoneRange([1], settings()), { from: 50, to: 68.93 });
+  assert.deepEqual(O.deadZoneRange([1], settings({ maxLitres: 15 })), { from: 50, to: 53.4 });
+  assert.equal(O.deadZoneRange([2], settings()), null);
+  assert.equal(O.deadZoneRange([0], settings()), null);
+  assert.equal(O.deadZoneRange([1], settings({ card: { enabled: false } })), null);
+});
