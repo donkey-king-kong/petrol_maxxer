@@ -2,7 +2,7 @@
 
 Calculates the petrol pump amount that gets the lowest cost per litre after stacking fuel vouchers, kiosk discounts and credit card rebates. Built for Singapore (SGD).
 
-With the default settings ($3.56/L, 23% kiosk discount, two $4-off-$50 vouchers, $3 card rebate on $50 nett) it says: **pump $100.00 using 2 vouchers and pay $67.84**.
+For example ($3.56/L, 23% kiosk discount, two $4-off-$50 vouchers, $3 card rebate on $50 nett) it says: **pump $100.00 using 2 vouchers and pay $67.84**.
 
 ## Run
 
@@ -25,7 +25,8 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 
 - Best pump amount for every voucher combination, with a breakdown, a cost-per-litre chart and dead zone warnings.
 - A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It repeats the best single fill, assumes the card discount works on every visit, and is not guaranteed to be the best overall.
-- Pick a brand and grade to fill in today's pump price.
+- Pick a brand and grade, and today's pump price is looked up for you.
+- Results appear once a brand and at least one discount are filled in. Fills are limited to 45 L, and the answer says how much room it needs in the tank.
 - Check a receipt: cost per litre paid, whether the fill was optimal, discounts missed, which calculation order it used and any line that does not add up. Type the numbers in, or upload a photo and correct what was read.
 
 ## Receipt photos
@@ -36,7 +37,7 @@ The photo is shrunk in your browser to at most 2000px and re-saved as JPEG, whic
 
 Source: Shell and Caltex, compiled by [Numbers.sg](https://numbers.sg/prices/petrol/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-**Only Shell and Caltex are covered.** Type in SPC, Esso and Sinopec prices yourself. These are listed pump prices before discounts, cached for 6 hours.
+**Only Shell and Caltex are covered.** For SPC, Esso and Sinopec the cost per litre is an estimate from the average Shell and Caltex price for that grade, and is labelled as one. The best amount to pump does not depend on the price, unless the 45 L limit is reached. These are listed pump prices before discounts, cached for 6 hours.
 
 ## Calculation order
 

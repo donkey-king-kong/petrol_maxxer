@@ -25,7 +25,7 @@ tests/
 
 1. **Model is `deepseek-flash`, not `deepseek-chat`.** DeepSeek announced `deepseek-chat` would be discontinued on 2026-07-24, and it is no longer in their model list. Read the name from `DEEPSEEK_MODEL`. Thinking is on by default, so send `"thinking": {"type": "disabled"}` as a top-level field in the request body.
 2. **Price source is `https://numbers.sg/data/petrol-prices.csv`** (CC BY 4.0, meant for reuse, no key). Checked 2026-12-28: motorist.sg and petrolprice.sg both forbid automated extraction in their terms, so do not fetch them.
-   - It covers **Shell and Caltex only**. SPC, Esso and Sinopec prices are typed in by hand. Say so in the UI. Do not scrape numbers.sg's HTML page to fill the gap.
+   - It covers **Shell and Caltex only**. For SPC, Esso and Sinopec, use the average of the covered brands for that grade and label it as an estimate. Say so in the UI. Do not scrape numbers.sg's HTML page to fill the gap.
    - Show the credit: "Source: Shell and Caltex, compiled by Numbers.sg, CC BY 4.0", linking to `https://numbers.sg/prices/petrol/` and `https://creativecommons.org/licenses/by/4.0/`.
 3. **No AI for prices.** Python takes the newest row per brand and grade, which is exact and works without a key. If the CSV header is not the expected one, use the cache, or show the error if there is none.
 4. **Removed features.** The promo reader, the "explain why" text and price averages from the spec are not built. DeepSeek is only used to read receipt images.
@@ -46,7 +46,7 @@ Settings object (rates are fractions; the UI shows percentages):
   minSpendBasis: "gross" }      // or "after_kiosk"
 ```
 
-These are also the UI defaults. `combo` is an array of counts, one per voucher row. For a percent card, `amount: 0.05` means 5%.
+The UI starts blank and has no price or tank field, because users do not know them: `pricePerLitre` comes from brand and grade, and `maxLitres` is fixed at 45. `combo` is an array of counts, one per voucher row. For a percent card, `amount: 0.05` means 5%.
 
 `computeFill(P, combo, settings)` returns `{ eligible, gross, voucherTotal, kioskDiscount, beforeCard, cardApplied, cardDiscount, final, litres, costPerLitre, savingsRate, deadZone }`. `deadZone` is true when a voucher is used, the card is enabled and its minimum is not met.
 
@@ -119,10 +119,10 @@ Shown in this order, leaving out what cannot be worked out:
 
 ## UI
 
-- Inputs on the left, results on the right. On a phone the answer comes first.
-- The answer updates as you type. Under it, one line says which inputs it used, and the untouched defaults are labelled as example numbers.
-- Brand and Grade fill the pump price only when changed, never on load. Typing a price resets Brand.
-- "How discounts are applied" uses radio buttons, because the option labels are too long to fit in a select.
+- Inputs, including the receipt check, on the left and results on the right. On a phone the answer comes first.
+- Results stay hidden until a brand and at least one complete discount are entered. Until then a checklist says what is missing. After that they update as you type.
+- If prices cannot be loaded, Brand and Grade are hidden and cost per litre is left out, never guessed.
+- Grade, card discount type and "How discounts are applied" are segmented controls, built on radio buttons.
 - Under `file://`, Brand, Grade and image upload are hidden and everything else works.
 - Draw the chart as inline SVG, with the optimum marked.
 - Insert user and server text with `textContent`, never `innerHTML`.
