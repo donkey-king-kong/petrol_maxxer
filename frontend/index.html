@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>petrol_maxxer</title>
+<meta name="theme-color" content="#0b4f39">
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -12,7 +13,7 @@
     --text: #14201b; --muted: #52615a; --line: #d5ddd9; --field-line: #7d8a84;
     --accent: #0a6b4b; --on-accent: #fff; --focus: #1d5fd6;
     --hero: #0b4f39; --on-hero: #fff; --on-hero-muted: #c3e4d6; --hero-line: #ffffff33;
-    --bad: #b3261e; --warn-bg: #fff2d1; --warn-text: #664700;
+    --bad: #b3261e; --warn-bg: #fff2d1; --warn-text: #664700; --warn-icon: #8a6000;
     --radius: 14px; --control: 44px;
   }
   @media (prefers-color-scheme: dark) {
@@ -21,22 +22,31 @@
       --text: #e9efec; --muted: #9fb0a8; --line: #2d3833; --field-line: #66756e;
       --accent: #52d3a4; --on-accent: #04261a; --focus: #8ab4ff;
       --hero: #123d2f; --on-hero: #f2fbf7; --on-hero-muted: #a9d5c3; --hero-line: #ffffff26;
-      --bad: #ff8f85; --warn-bg: #3b3013; --warn-text: #ffd978;
+      --bad: #ff8f85; --warn-bg: #3b3013; --warn-text: #ffd978; --warn-icon: #ffd978;
     }
   }
   * { box-sizing: border-box; }
+  html { scroll-padding-top: 64px; accent-color: var(--accent); caret-color: var(--accent); scrollbar-color: var(--field-line) var(--bg); }
+  ::selection { background: var(--accent); color: var(--on-accent); }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
   main { max-width: 1080px; margin: 0 auto; padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
   main > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .pair { display: grid; gap: 12px; }
   @media (min-width: 900px) {
-    main { gap: 16px; padding-inline: 24px; grid-template-columns: 360px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
+    main { gap: 16px; padding-inline: 24px; grid-template-columns: 384px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
     main > h1, .hero { grid-column: 1 / -1; }
     .col-inputs { grid-column: 1; grid-row: 3; }
     .col-results { grid-column: 2; grid-row: 3 / span 2; }
     .col-tools { grid-column: 1; grid-row: 4; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; }
+    .hero > * { grid-column: 1 / -1; }
+    .hero > #headline { grid-column: 1; }
+    .hero > #explain { grid-column: 2; grid-row: 1; align-self: center; }
+    .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   h1 { font-size: .9rem; font-weight: 600; margin: 4px 0 0; color: var(--muted); }
-  h2 { font-size: 1.05rem; line-height: 1.3; margin: 0 0 12px; }
+  h2 { font-size: 1.05rem; line-height: 1.3; margin: 0 0 12px; text-wrap: balance; }
+  h2:not(:first-child) { margin-top: 28px; }
   h3 { font-size: .95rem; margin: 16px 0 8px; }
   form { display: flex; flex-direction: column; gap: 12px; }
   section, details.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
@@ -49,6 +59,8 @@
   a { color: var(--accent); }
   .muted { color: var(--muted); font-size: .875rem; }
   .warn { background: var(--warn-bg); color: var(--warn-text); border-radius: 10px; padding: 10px 12px; font-size: .9rem; display: flex; gap: 8px; align-items: flex-start; }
+  .note { color: var(--muted); font-size: .875rem; display: flex; gap: 8px; align-items: flex-start; }
+  .note .icon { color: var(--warn-icon); margin-top: 1px; }
   .bad, .error { color: var(--bad); }
   .error { display: block; font-size: .8rem; }
   .error:empty { display: none; }
@@ -57,13 +69,13 @@
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   .hero { background: var(--hero); color: var(--on-hero); border-color: transparent; padding: 20px; }
-  .hero .muted, .hero [data-needs-server] { color: var(--on-hero-muted); }
+  .hero .muted { color: var(--on-hero-muted); }
   #headline { margin: 0; font-size: 1.15rem; font-weight: 600; line-height: 1.4; }
   #headline span { display: block; }
   #headline .lead { font-size: clamp(2.25rem, 11vw, 3.25rem); font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
   #headline .rate { color: var(--on-hero-muted); font-weight: 500; }
   #subline { border-top: 1px solid var(--hero-line); padding-top: 8px; margin-top: 12px; }
-  #subline:empty { display: none; }
+  #subline:empty, #explanation:empty { display: none; }
   .hero button.plain { color: var(--on-hero); border-color: var(--on-hero-muted); }
 
   label { display: block; font-size: .875rem; color: var(--muted); }
@@ -80,7 +92,10 @@
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .hero :focus-visible { outline-color: var(--on-hero); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; align-items: end; margin-bottom: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; margin-bottom: 8px; }
+  .wide, #card-fields label:has(+ #cap-field[hidden]) { grid-column: 1 / -1; }
+  details.inline > summary { display: inline-flex; align-items: center; gap: 10px; min-height: var(--control); color: var(--accent); font-size: .9rem; font-weight: 600; cursor: pointer; list-style: none; }
+  details.inline > summary::after { border-color: currentColor; }
   #card-fields { margin-top: 16px; }
   .voucher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) var(--control); column-gap: 8px; margin-bottom: 10px; }
   .voucher label { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: end; }
@@ -105,7 +120,7 @@
     td:first-child::before { content: none; }
   }
 
-  .receipt { max-width: 420px; font: .9rem/1.9 ui-monospace, Menlo, monospace; }
+  .receipt { font: .9rem/1.9 ui-monospace, Menlo, monospace; }
   .receipt div { display: flex; justify-content: space-between; gap: 12px; }
   .receipt .total { border-top: 1px dashed var(--field-line); font-weight: 700; }
   svg.chart { width: 100%; height: auto; display: block; touch-action: pan-y; border-radius: 8px; }
@@ -115,8 +130,9 @@
   .chart .optimum, .chart .cursor-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
   .chart .cursor-dot { fill: var(--text); }
   .chart .cursor-line { stroke: var(--text); stroke-dasharray: 3 3; }
-  .chart .optimum-label { fill: var(--text); font-weight: 700; }
-  #chart-readout { font-weight: 600; min-height: 1.5em; }
+  .chart .optimum-label { fill: var(--text); font-weight: 700; stroke: var(--surface); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; }
+  #chart-readout { font-size: .9rem; font-weight: 600; margin-bottom: 0; }
+  li::marker { color: var(--muted); }
   ul, ol { margin: 8px 0; padding-left: 20px; }
   li { margin-bottom: 6px; }
   ul.checks { list-style: none; padding: 0; }
@@ -138,7 +154,6 @@
     <p id="dead-zone" class="warn" hidden></p>
     <p id="explanation"></p>
     <button type="button" id="explain" class="plain" data-ai>Explain why</button>
-    <p class="muted" data-needs-server hidden>The explanation needs the server.</p>
   </section>
 
   <div class="col-inputs">
@@ -148,8 +163,26 @@
       <div class="grid">
         <label>Pump price ($/L)<input type="number" step="0.01" min="0" inputmode="decimal" data-key="pricePerLitre"><span class="error"></span></label>
         <label>Kiosk discount (%)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="kioskRate"><span class="error"></span></label>
-        <label>Tank space (litres)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="maxLitres"><span class="error"></span></label>
+        <label class="wide">Tank space (litres)<input type="number" step="0.1" min="0" inputmode="decimal" data-key="maxLitres"><span class="error"></span></label>
       </div>
+
+      <details class="inline">
+        <summary>Use today’s Shell or Caltex price</summary>
+        <p class="muted" data-needs-server hidden>Fetching prices needs the server. Type your price in above.</p>
+        <p id="price-status" class="muted"></p>
+        <div id="price-picker" hidden>
+          <div class="grid">
+            <label>Grade<select id="grade"></select></label>
+            <label>Brand<select id="brand"></select></label>
+            <button type="button" id="use-price" class="wide">Use this price</button>
+          </div>
+          <p id="price-info" class="muted"></p>
+        </div>
+        <p class="muted">SPC, Esso and Sinopec are not covered: type their price in above.</p>
+        <p class="muted">Source: Shell and Caltex, compiled by
+          <a href="https://numbers.sg/prices/petrol/" target="_blank" rel="noopener">Numbers.sg</a>,
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+      </details>
 
       <h2>Vouchers</h2>
       <div id="vouchers"></div>
@@ -182,52 +215,37 @@
     </details>
   </form>
 
-  <details class="card">
-    <summary>Latest pump prices (Shell and Caltex)</summary>
-    <p class="muted" data-needs-server hidden>Fetching prices needs the server. Type your price in above.</p>
-    <p id="price-status" class="muted"></p>
-    <div id="price-picker" hidden>
-      <div class="grid">
-        <label>Grade<select id="grade"></select></label>
-        <label>Brand<select id="brand"></select></label>
-        <button type="button" id="use-price">Use this price</button>
-      </div>
-      <p id="price-info" class="muted"></p>
-    </div>
-    <p class="muted">SPC, Esso and Sinopec are not covered: type their price in above.</p>
-    <p class="muted">Source: Shell and Caltex, compiled by
-      <a href="https://numbers.sg/prices/petrol/" target="_blank" rel="noopener">Numbers.sg</a>,
-      <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
-  </details>
-
   </div>
 
   <div class="col-results">
-  <section id="breakdown-section">
-    <h2>Receipt for this fill</h2>
-    <div id="breakdown" class="receipt"></div>
-  </section>
-
   <section id="table-section">
     <h2>Best fill for each voucher choice</h2>
     <div class="table-wrap"><table>
       <thead><tr><th>Vouchers</th><th>Pump</th><th>Coupons</th><th>Kiosk</th><th>Card</th><th>Pay</th><th>Litres</th><th>$/L</th><th>Saved</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
+    <p id="dead-zones" class="note" hidden></p>
     <p class="muted">Tap a voucher choice to see its receipt. A warning triangle means a voucher is used but the card minimum is missed.</p>
   </section>
 
-  <section id="chart-section">
-    <h2>Cost per litre by pump amount</h2>
-    <div id="chart"></div>
-    <p id="chart-readout" aria-live="polite"></p>
-    <p class="muted">The cheapest voucher choice at each amount. The green dot is the best fill. Tap the chart, or focus it and use the arrow keys, to read other amounts.</p>
+  <div class="pair">
+  <section id="breakdown-section">
+    <h2 id="receipt-title">Receipt for this fill</h2>
+    <div id="breakdown" class="receipt"></div>
   </section>
 
   <section id="plan-section">
     <h2>Plan all my vouchers</h2>
     <div id="plan"></div>
     <p class="muted">Assumes the card discount can be used on every visit. This repeats the best single fill (a greedy plan), which is not guaranteed to be the best overall.</p>
+  </section>
+  </div>
+
+  <section id="chart-section">
+    <h2>Cost per litre by pump amount</h2>
+    <p class="muted">The cheapest voucher choice at each amount. The dot is the best fill.</p>
+    <div id="chart"></div>
+    <p id="chart-readout" aria-live="polite"></p>
   </section>
 
   </div>
@@ -424,6 +442,7 @@
     const line = (label, value, cls) => el('div', cls ? { class: cls } : null, el('span', null, label), el('span', null, value));
     const coupons = line(`Coupons (${comboLabel(r.combo)})`, '−' + money(r.voucherTotal));
     const kiosk = line(`Kiosk ${percent(settings.kioskRate)}`, '−' + money(r.kioskDiscount));
+    $('receipt-title').textContent = `Receipt for a ${money(r.gross)} fill`;
     $('breakdown').replaceChildren(
       line('Gross', money(r.gross)),
       ...(settings.order === 'kiosk_first' ? [kiosk, coupons] : [coupons, kiosk]),
@@ -463,17 +482,19 @@
     renderReceipt(outcome.results.find((r) => comboKey(r.combo) === chosen) || outcome.best);
   }
 
+  // Only a recommendation that is itself in a dead zone warns in the headline.
   function renderDeadZone(best) {
+    $('dead-zone').replaceChildren(icon('warning'), el('span', null, 'This fill uses vouchers but misses the card minimum.'));
+    $('dead-zone').hidden = !best.deadZone;
+
     const messages = [];
-    if (best.deadZone) messages.push('The best fill here uses vouchers but misses the card minimum.');
     for (const r of outcome.results) {
       const range = O.deadZoneRange(r.combo, settings);
-      if (!range) continue;
-      messages.push(`Dead zone with ${comboLabel(r.combo)}: ${money(range.from)} to ${money(range.to)} misses the card discount.`);
+      if (range) messages.push(`Dead zone with ${comboLabel(r.combo)}: ${money(range.from)} to ${money(range.to)} misses the card discount.`);
       if (messages.length >= 3) break;
     }
-    $('dead-zone').replaceChildren(icon('warning'), el('span', null, messages.join(' ')));
-    $('dead-zone').hidden = !messages.length;
+    $('dead-zones').replaceChildren(icon('warning'), el('span', null, messages.join(' ')));
+    $('dead-zones').hidden = !messages.length;
   }
 
   function svg(tag, attrs, text) {
@@ -483,18 +504,30 @@
     return node;
   }
 
+  // Round axis values, about `count` of them, inside [from, to].
+  function ticks(from, to, count) {
+    const rough = (to - from) / count;
+    const power = 10 ** Math.floor(Math.log10(rough));
+    const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= rough);
+    const list = [];
+    for (let i = Math.ceil(from / step - 1e-9); i * step <= to + 1e-9; i++) list.push(i * step);
+    return { list, step };
+  }
+
+  const CHART_HINT = 'Tap the chart, or focus it and use the arrow keys, to read other amounts.';
+
   function renderChart(best) {
     const points = O.chartSeries(settings);
-    $('chart-readout').textContent = '';
+    if ($('chart-readout').textContent !== CHART_HINT) $('chart-readout').textContent = CHART_HINT;
     if (points.length < 2) return $('chart').replaceChildren();
-    const W = Math.max(280, $('chart').clientWidth), H = 260, left = 48, right = 12, top = 22, bottom = 26;
+    const W = Math.max(280, $('chart').clientWidth), H = 280, left = 48, right = 12, top = 30, bottom = 44;
     const x0 = points[0].P;
     const x1 = points[points.length - 1].P;
     const values = points.map((p) => p.costPerLitre);
     let y0 = Math.min(...values);
     let y1 = Math.max(...values);
-    const pad = (y1 - y0) * 0.08 || 0.1;
-    y0 -= pad;
+    const pad = y1 - y0 > 1e-6 ? (y1 - y0) * 0.08 : 0.1; // a flat line still differs by rounding noise
+    y0 -= pad * 2; // room for the label under the best point
     y1 += pad;
     const x = (P) => left + ((P - x0) / (x1 - x0 || 1)) * (W - left - right);
     const y = (c) => top + ((y1 - c) / (y1 - y0)) * (H - top - bottom);
@@ -503,15 +536,18 @@
       class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: '0',
       'aria-label': `Cost per litre against pump amount. Lowest is $${best.costPerLitre.toFixed(3)} at ${money(best.P)}.`,
     });
-    for (let i = 0; i <= 4; i++) {
-      const value = y0 + ((y1 - y0) * i) / 4;
+    const down = ticks(y0, y1, 5);
+    const digits = Math.max(2, Math.ceil(-Math.log10(down.step) - 1e-9));
+    for (const value of down.list) {
       chart.append(svg('line', { class: 'grid-line', x1: left, x2: W - right, y1: y(value), y2: y(value) }));
-      chart.append(svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, '$' + value.toFixed(2)));
-      const P = x0 + ((x1 - x0) * i) / 4;
-      chart.append(svg('text', { x: x(P), y: H - 8, 'text-anchor': i === 4 ? 'end' : i === 0 ? 'start' : 'middle' }, '$' + P.toFixed(0)));
+      chart.append(svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, '$' + value.toFixed(digits)));
+    }
+    const across = ticks(x0, x1, W < 420 ? 4 : 8);
+    for (const P of across.list) {
+      chart.append(svg('text', { x: Math.min(x(P), W - 20), y: H - 26, 'text-anchor': 'middle' }, '$' + +P.toFixed(2)));
     }
     chart.append(svg('text', { x: 4, y: 12 }, 'Cost per litre'));
-    chart.append(svg('text', { x: W - right, y: 12, 'text-anchor': 'end' }, 'Pump amount →'));
+    chart.append(svg('text', { x: W - right, y: H - 6, 'text-anchor': 'end' }, 'Pump amount'));
     chart.append(svg('path', {
       class: 'series',
       d: points.map((p, i) => `${i ? 'L' : 'M'}${x(p.P).toFixed(1)} ${y(p.costPerLitre).toFixed(1)}`).join(''),
@@ -519,7 +555,7 @@
     chart.append(svg('circle', { class: 'optimum', cx: x(best.P), cy: y(best.costPerLitre), r: 6 }));
     const nearRight = x(best.P) + 130 > W; // keep the label inside the chart
     chart.append(svg('text', {
-      class: 'optimum-label', x: x(best.P) + (nearRight ? -10 : 10), y: y(best.costPerLitre) + 16,
+      class: 'optimum-label', x: x(best.P) + (nearRight ? -10 : 10), y: y(best.costPerLitre) + 18,
       'text-anchor': nearRight ? 'end' : 'start',
     }, `${money(best.P)} · $${best.costPerLitre.toFixed(3)}/L`));
     const guide = svg('line', { class: 'cursor-line', y1: top, y2: H - bottom, visibility: 'hidden' });
@@ -574,7 +610,7 @@
     const best = outcome && outcome.best;
 
     for (const id of ['breakdown-section', 'table-section', 'chart-section', 'plan-section']) $(id).hidden = !best;
-    $('explain').disabled = !best || fromFile;
+    $('explain').hidden = !best || fromFile; // the explanation needs the server
     $('subline').textContent = '';
     $('dead-zone').hidden = true;
 
