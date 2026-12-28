@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.config import ROOT, load_config
 from backend.deepseek import DeepSeekClient, DeepSeekError, NotConfigured
+from backend.prices import PriceError, get_prices
 
 app = FastAPI(title="petrol_maxxer")
 
@@ -26,6 +27,21 @@ def not_configured(request: Request, error: NotConfigured):
 @app.exception_handler(DeepSeekError)
 def upstream_failed(request: Request, error: DeepSeekError):
     return JSONResponse({"detail": str(error)}, status_code=502)
+
+
+@app.exception_handler(PriceError)
+def no_prices(request: Request, error: PriceError):
+    return JSONResponse({"detail": str(error)}, status_code=502)
+
+
+@app.get("/api/prices")
+def api_prices():
+    # Works without a key: DeepSeek is only the fallback for a changed file layout.
+    try:
+        client = get_client()
+    except NotConfigured:
+        client = None
+    return get_prices(client)
 
 
 # Only frontend/ is served. Keep this last so it does not shadow /api.
