@@ -163,6 +163,42 @@ test('equal rates prefer fewer vouchers', () => {
   near(best.P, 160.2);
 });
 
+const noCard = (qty) => settings({ vouchers: [{ value: 4, minSpend: 50, qty }], card: { enabled: false } });
+
+test('equal rates use more voucher money, so one visit is enough', () => {
+  const s = noCard(2);
+  const { best } = O.optimise(s);
+  assert.deepEqual(best.combo, [2]);
+  near(best.P, 100);
+  near(best.final, 70.84);
+  const plan = O.planVouchers(s);
+  assert.deepEqual(plan.visits.map((v) => [v.P, v.combo]), [[100, [2]]]);
+});
+
+test('four vouchers with no card take two visits, one of them the headline fill', () => {
+  const s = noCard(4);
+  const { best } = O.optimise(s);
+  near(best.P, 150);
+  const plan = O.planVouchers(s);
+  assert.deepEqual(plan.visits.map((v) => [v.P, v.combo]), [[150, [3]], [50, [1]]]);
+  near(plan.totalSaved / 200, best.savingsRate, 1e-12);
+});
+
+test('mixed vouchers that tie are planned in the fewest visits', () => {
+  // $4 off $50 and $8 off $100 save the same rate, alone or together.
+  const s = settings({
+    vouchers: [{ value: 4, minSpend: 50, qty: 2 }, { value: 8, minSpend: 100, qty: 1 }],
+    card: { enabled: false },
+  });
+  const { best } = O.optimise(s);
+  near(best.P, 150);
+  near(best.voucherTotal, 12);
+  const plan = O.planVouchers(s);
+  assert.equal(plan.visits.length, 2);
+  near(plan.visits.reduce((sum, v) => sum + v.gross, 0), 200);
+  assert.ok(plan.visits.some((v) => v.P === best.P && v.combo.join() === best.combo.join()));
+});
+
 test('uncapped percent card with no vouchers is flat from the card minimum', () => {
   const s = settings({ vouchers: [], card: { type: 'percent', amount: 0.05 } });
   const { best } = O.optimise(s);

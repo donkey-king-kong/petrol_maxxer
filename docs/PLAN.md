@@ -58,11 +58,11 @@ The UI starts blank and has no price or tank field, because users do not know th
 
 **Closed form** is valid only for `vouchers_first` + `gross`, card off or fixed, every `minSpend >= value`, and `minFinalSpend >= amount`. Otherwise use brute force alone. When it is valid, run both. Tests assert they agree; in the page, a disagreement logs `console.error` and the brute-force result is used.
 
-**Ties.** With no voucher and no reachable card discount, every P gives the same $/L. Treat savings rates within `1e-12` as equal, then prefer fewer vouchers, then the larger P. Mark such a result `flat: true` with `flatFrom` (the smallest P with the same rate), and have the headline say any amount from there gives the same rate. Without this the app recommends pumping $0.01.
+**Ties.** With no voucher and no reachable card discount, every P gives the same $/L. Treat savings rates within `1e-12` as equal, then prefer the larger total voucher value (fewer visits), then fewer vouchers (so a $0 voucher is not wasted), then the larger P. Mark such a result `flat: true` with `flatFrom` (the smallest P with the same rate), and have the headline say any amount from there gives the same rate. Without this the app recommends pumping $0.01.
 
 **Performance.** Skip combinations whose minimum spend cannot be met at `P_max`. Debounce input. If there are more than 2,000 combinations, show a message instead of freezing the page.
 
-**Voucher plan.** First repeat the best single fill, removing used vouchers, until none remain, the best fill uses no voucher, or nothing is feasible. This decides which vouchers are worth using; list the rest as unused. Then find the split of those vouchers into visits with the lowest average cost per litre (`bestSplit`, exact to the cent). If there are too many combinations to search, keep the first plan, return `exact: false` and say in the UI that there may be a cheaper way. State that it assumes the card discount can be used on every visit.
+**Voucher plan.** First repeat the best single fill, removing used vouchers, until none remain, the best fill uses no voucher, or nothing is feasible. This decides which vouchers are worth using; list the rest as unused. Then find the split of those vouchers into visits with the lowest average cost per litre (`bestSplit`, exact to the cent). Among splits that tie, take the fewest visits, then one that includes the headline fill. If there are too many combinations to search, keep the first plan, return `exact: false` and say in the UI that there may be a cheaper way. State that it assumes the card discount can be used on every visit.
 
 Validate inputs (p > 0, 0 <= k < 1, non-negative amounts, whole-number quantities) and show errors beside the field.
 

@@ -159,10 +159,12 @@
       .filter((fill) => fill.eligible);
   }
 
-  // Higher savings rate, then fewer vouchers, then the larger fill.
+  // Higher savings rate. On a tie: more voucher money (fewer visits), then fewer vouchers
+  // (so a $0 voucher is not wasted), then the larger fill.
   function isBetter(a, b) {
     if (!b) return true;
     if (Math.abs(a.savingsRate - b.savingsRate) > TIE) return a.savingsRate > b.savingsRate;
+    if (Math.abs(a.voucherTotal - b.voucherTotal) > EPS) return a.voucherTotal > b.voucherTotal;
     if (a.vouchersUsed !== b.vouchersUsed) return a.vouchersUsed < b.vouchersUsed;
     return a.P > b.P + EPS;
   }
@@ -214,7 +216,8 @@
   // The lowest average cost per litre over every way of splitting these vouchers into visits.
   // For a target rate, each split scores saved - rate * gross. The best split gives a higher
   // rate, and repeating until it stops rising gives the exact optimum (Dinkelbach's method).
-  function bestSplit(s, rate) {
+  // Splits that tie are ranked by fewest visits, then by including the headline fill.
+  function bestSplit(s, rate, headline) {
     const qty = s.vouchers.map((v) => v.qty);
     const combos = (feasibleCombos(s) || []).filter((c) => vouchersUsed(c));
     const size = [];
@@ -224,8 +227,13 @@
     const top = maxCents(s);
     const index = (combo) => combo.reduce((sum, n, i) => sum + n * size[i], 0);
     const shapes = combos
-      .map((combo) => ({ combo, V: voucherTotal(combo, s), minSpend: requiredSpend(combo, s), jump: index(combo) }))
-      .sort((a, b) => vouchersUsed(b.combo) - vouchersUsed(a.combo)); // on a tie, fewer visits
+      .map((combo) => ({
+        combo,
+        V: voucherTotal(combo, s),
+        minSpend: requiredSpend(combo, s),
+        jump: index(combo),
+        isHeadline: combo.every((n, i) => n === headline.combo[i]),
+      }));
     let found = null;
 
     for (let round = 0; round < 50; round++) {
@@ -241,27 +249,47 @@
             shape.cents = cents;
           }
         }
+        // The headline amount wins a tie with the other amounts for its own vouchers.
+        shape.headline = false;
+        if (shape.isHeadline) {
+          const r = evaluate(headline.P, shape.V, shape.minSpend, s);
+          if (r.eligible && headline.P - r.final - rate * headline.P >= shape.score - EPS) {
+            shape.cents = Math.round(headline.P * 100);
+            shape.headline = true;
+          }
+        }
       }
       const score = new Float64Array(states).fill(-Infinity);
+      const count = new Array(states);
+      const withHeadline = new Array(states);
       const choice = new Array(states);
       score[0] = 0;
+      count[0] = 0;
+      withHeadline[0] = false;
       for (let state = 1; state < states; state++) {
         for (const shape of shapes) {
           if (shape.score === -Infinity) continue;
           if (!shape.combo.every((n, i) => n <= Math.floor(state / size[i]) % (qty[i] + 1))) continue;
-          const total = score[state - shape.jump] + shape.score;
-          if (total > score[state] + EPS) {
-            score[state] = total;
-            choice[state] = shape;
-          }
+          const from = state - shape.jump;
+          const total = score[from] + shape.score;
+          if (total < score[state] - EPS) continue;
+          const visitCount = count[from] + 1;
+          const headlined = withHeadline[from] || shape.headline;
+          if (total <= score[state] + EPS && (visitCount > count[state]
+            || (visitCount === count[state] && (withHeadline[state] || !headlined)))) continue;
+          score[state] = total;
+          count[state] = visitCount;
+          withHeadline[state] = headlined;
+          choice[state] = shape;
         }
       }
-      if (!(score[states - 1] > EPS)) break; // nothing beats the current rate
+      if (!(score[states - 1] >= -EPS)) break; // nothing matches the current rate
       const visits = [];
       for (let state = states - 1; state > 0; state -= choice[state].jump) {
         visits.push(describe(choice[state].cents, choice[state].cents, choice[state].combo, s));
       }
       found = visits;
+      if (!(score[states - 1] > EPS)) break; // nothing beats it: this is the best of the ties
       rate = averageRate(visits);
     }
     return { visits: found };
@@ -269,13 +297,19 @@
 
   const averageRate = (visits) => 1 - visits.reduce((sum, v) => sum + v.final, 0) / visits.reduce((sum, v) => sum + v.gross, 0);
 
-  // The cheapest way per litre to use the vouchers. `exact` is false if there were too many to be sure.
+  // The cheapest way per litre to use the vouchers, in the fewest visits.
+  // `exact` is false if there were too many to be sure.
   function planVouchers(s) {
     const plan = greedyPlan(s);
     if (!plan.visits.length) return { ...plan, exact: !plan.tooMany };
     const used = s.vouchers.map((v, i) => ({ ...v, qty: v.qty - plan.unused[i] }));
-    const split = bestSplit({ ...s, vouchers: used }, averageRate(plan.visits));
-    const visits = ((split && split.visits) || plan.visits).slice().sort((a, b) => b.savingsRate - a.savingsRate);
+    const headline = plan.visits[0];
+    const split = bestSplit({ ...s, vouchers: used }, averageRate(plan.visits), headline);
+    // Best rate first, the headline fill leading its ties, and equal visits side by side.
+    const isHeadline = (v) => v.P === headline.P && v.combo.join() === headline.combo.join();
+    const visits = ((split && split.visits) || plan.visits).slice().sort((a, b) => (
+      Math.abs(a.savingsRate - b.savingsRate) > TIE ? b.savingsRate - a.savingsRate
+        : isHeadline(b) - isHeadline(a) || b.voucherTotal - a.voucherTotal || b.P - a.P));
     const totalSaved = visits.reduce((sum, v) => sum + v.gross - v.final, 0);
     return { ...plan, visits, totalSaved, exact: Boolean(split) };
   }
