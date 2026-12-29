@@ -1250,6 +1250,12 @@
   $('reset').addEventListener('click', () => {
     settings = blank();
     fillForm();
+    $('receipt-fields').reset();
+    for (const input of $('receipt-fields').querySelectorAll('input')) fit(input);
+    $('discount-fields').open = false;
+    setImage(null); // also drops a photo that is still being read
+    notes.typed = ['', ''];
+    showView(fromFile ? 'typed' : 'photo');
     changed();
   });
 
