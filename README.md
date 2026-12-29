@@ -31,6 +31,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 
 ## Features
 
+- Two tabs: **Before pumping** to find the cheapest fill, and **After pumping** (`#after`) to check a receipt.
 - Best pump amount for every voucher combination, with a breakdown, a cost-per-litre chart and dead zone warnings.
 - A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It finds the split with the lowest cost per litre overall, and assumes the card discount works on every visit.
 - Pick a brand and grade, and today's pump price is looked up for you.

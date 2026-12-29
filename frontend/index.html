@@ -124,6 +124,19 @@
   .segments input:checked + span { background: var(--segment); box-shadow: var(--shadow); }
   .segments input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 1px; }
 
+  /* Before / after pumping */
+  #tabs { max-width: 420px; margin: 16px auto 0; padding-inline: 16px; }
+  .segments a { flex: 1 1 0; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px; border-radius: 8px; color: var(--label); font-size: .9375rem; font-weight: 500; text-align: center; text-decoration: none; transition: background-color .15s; }
+  .segments a[aria-current] { background: var(--segment); box-shadow: var(--shadow); }
+  .col-results > #before-results { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+  .col-results > #before-results:not(:has(> :not([hidden]))) { display: none; }
+  #insights-empty { display: grid; gap: 8px; }
+  /* On a phone, "Clear all" goes under the receipt rather than between the check and its result. */
+  @media (max-width: 899px) {
+    main.after .col-inputs { display: contents; }
+    main.after #reset { order: 1; justify-self: center; margin-top: 0; }
+  }
+
   /* Vouchers */
   .voucher .head { min-height: 44px; padding-block: 0; }
   .voucher .head button { margin-right: -8px; color: var(--red); font-size: .9375rem; }
@@ -254,8 +267,14 @@
   <button type="button" id="mini" class="plain" hidden></button>
   <button type="button" id="theme" role="switch" aria-checked="false"><span class="text">Dark mode</span><span class="track" aria-hidden="true"></span></button>
 </div></header>
+<nav id="tabs" aria-label="Before or after pumping">
+  <div class="segments" id="tab-links">
+    <a href="#before">Before pumping</a>
+    <a href="#after">After pumping</a>
+  </div>
+</nav>
 <main>
-  <section class="panel result" aria-live="polite">
+  <section class="panel result" id="result" aria-live="polite">
     <div id="empty">
       <h2 id="empty-title">Find your best fill</h2>
       <ul id="steps"></ul>
@@ -385,12 +404,17 @@
   </div>
 
   <div class="col-results">
-  <section class="panel" id="receipt-panel" hidden>
+  <section class="panel" id="receipt-panel">
     <h2>Your receipt</h2>
+    <div id="insights-empty" class="muted">
+      <p>Enter the pump amount, amount paid and litres to see how you did.</p>
+    </div>
+    <p id="no-discounts" class="note" hidden></p>
     <ul id="insights" class="checks" aria-live="polite"></ul>
-    <p class="muted" id="insights-basis" hidden>Compared using the vouchers and card you entered.</p>
+    <p class="muted" id="insights-basis" hidden>Compared using the discounts entered under Before pumping.</p>
   </section>
 
+  <div id="before-results">
   <section class="panel" id="table-section" hidden>
     <h2>Compare voucher options for one visit</h2>
     <div class="table-wrap"><table id="table">
@@ -420,6 +444,7 @@
     </div>
     <div id="chart"></div>
   </section>
+  </div>
   </div>
 </main>
 <footer>Shell and Caltex prices from <a href="https://numbers.sg/prices/petrol/" target="_blank" rel="noopener">Numbers.sg</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></footer>
@@ -957,7 +982,7 @@
   // The answer stays in view in the toolbar while the headline is scrolled away.
   function showMini() {
     const box = $('headline').getBoundingClientRect();
-    $('mini').hidden = !(outcome && outcome.best) || (box.bottom > 52 && box.top < window.innerHeight);
+    $('mini').hidden = isAfter() || !(outcome && outcome.best) || (box.bottom > 52 && box.top < window.innerHeight);
   }
 
   const RESULTS = ['table-section', 'breakdown-section', 'plan-section', 'chart-section'];
@@ -1161,17 +1186,30 @@
     return items;
   }
 
+  // The check uses the discounts from the other tab, so say when there are none to use.
+  function showNoDiscounts(missing) {
+    const note = $('no-discounts');
+    if (note.hidden !== missing) return;
+    note.hidden = !missing;
+    note.replaceChildren(...(missing ? [icon('warning'), el('span', null, 'Your discounts are not filled in, so missed savings cannot be checked. ',
+      el('a', { href: '#before' }, 'Add them under Before pumping'))] : []));
+  }
+
   function renderInsights() {
     const r = receiptValues();
     const any = Object.values(r).some((x) => x !== null);
-    $('receipt-panel').hidden = !any;
-    if (!any) return;
     // The receipt has its own price, and discounts are only compared once they are filled in.
     const compare = steps().slice(priceState === 'failed' ? 0 : 1).every((s) => s.done);
+    showNoDiscounts(!compare || Object.keys(O.validate({ ...active, pricePerLitre: 1 })).length > 0);
+    $('insights-empty').hidden = any;
+    if (!any) {
+      $('insights').replaceChildren();
+      $('insights-basis').hidden = true;
+      return;
+    }
     const a = window.Receipt.analyse(r, { ...active, pricePerLitre: NaN, kioskRate: compare ? active.kioskRate : NaN });
     const items = insightItems(a, r);
-    const help = !a.usable ? 'Fill in your discounts to see if you missed any savings.'
-      : !items.length ? 'Enter the pump amount, amount paid and litres.' : null;
+    const help = !items.length ? 'Enter the pump amount, amount paid and litres.' : null;
     if (help) items.push(el('li', { class: 'muted' }, help));
     $('insights').replaceChildren(...items);
     $('insights-basis').hidden = !(a.fill || a.missed);
@@ -1279,6 +1317,30 @@
   });
   $('receipt-fields').addEventListener('submit', (event) => event.preventDefault());
 
+  // ---- before / after ----
+
+  // Only #after is the second tab, so links within the first tab (#plan-section) stay on it.
+  const isAfter = () => location.hash === '#after';
+
+  // Only hides and shows, so nothing typed, chosen or being read is lost.
+  function showTab() {
+    const after = isAfter();
+    for (const link of $('tab-links').children) {
+      if ((link.hash === '#after') === after) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    document.querySelector('main').classList.toggle('after', after);
+    for (const node of [$('result'), $('settings'), $('before-results')]) node.hidden = after;
+    for (const node of [$('check'), $('receipt-panel')]) node.hidden = !after;
+    showMini();
+  }
+
+  window.addEventListener('hashchange', () => {
+    showTab();
+    // The chart is measured, so draw it again now that it is on screen.
+    if (!isAfter() && !$('chart-section').hidden) renderChart(outcome.best);
+  });
+
   // ---- theme ----
 
   const showTheme = () => $('theme').setAttribute('aria-checked', String(document.documentElement.dataset.theme === 'dark'));
@@ -1343,6 +1405,7 @@
   showPriceRows();
   fillForm();
   render();
+  showTab();
   loadPrices();
 })();
 </script>

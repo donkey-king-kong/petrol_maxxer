@@ -119,7 +119,9 @@ Shown in this order, leaving out what cannot be worked out:
 
 ## UI
 
-- Inputs, including the receipt check, on the left and results on the right. On a phone the answer comes first.
+- Two tabs under the header, "Before pumping" (default) and "After pumping" (`#after`, so it can be linked to and the back button works). Switching only hides and shows, so nothing typed or being read is lost. "Clear all" is on both.
+- Before pumping: inputs on the left and results on the right. On a phone the answer comes first.
+- After pumping: the receipt check on the left and "Your receipt" on the right, with a short empty state. It uses the discounts from the first tab and says so, with a link, when there are none.
 - Results stay hidden until a brand and at least one complete discount are entered. Until then a checklist says what is missing. After that they update as you type.
 - If prices cannot be loaded, Brand and Grade are hidden and cost per litre is left out, never guessed.
 - Grade, card discount type and "How discounts are applied" are segmented controls, built on radio buttons.
