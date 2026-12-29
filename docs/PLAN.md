@@ -127,6 +127,7 @@ Shown in this order, leaving out what cannot be worked out:
 - A photo read fills the typed view and opens the discount row if any discount was found. A read that finds nothing leaves typed numbers alone.
 - A line under the answer names the price used, built from the price data. The note under Petrol does not repeat it.
 - Under `file://`, Brand, Grade and the Photo view are hidden and everything else works.
+- The table compares fills for one visit. Voucher counts that need more than 45 L get one closing row that says so and links to the plan.
 - Draw the chart as inline SVG, with the optimum marked. Its label sits in a band below the curve with no gridlines, and is hidden while another point is being read.
 - Insert user and server text with `textContent`, never `innerHTML`.
 

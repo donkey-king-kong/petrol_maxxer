@@ -193,11 +193,13 @@
   td:first-child { border-radius: 10px 0 0 10px; }
   td:last-child { border-radius: 0 10px 10px 0; }
   tr.best td { font-weight: 600; }
+  tfoot td { border-top: .5px solid var(--separator); padding-block: 12px; color: var(--label-2); }
+  tfoot strong { display: block; font-weight: 500; }
   td button.plain { text-align: left; min-width: 0; margin-right: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0; font-weight: 500; }
   td button.plain .icon { color: var(--amber); }
   .badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: .75rem; font-weight: 600; }
   table.no-price :is(th, td):nth-child(4) { display: none; }
-  @container (max-width: 480px) { th, td { padding-inline: 6px; } table { font-size: .875rem; } .badge { margin-left: 6px; } table:not(.no-price) :is(th, td):nth-child(3) { display: none; } }
+  @container (max-width: 480px) { th, td { padding-inline: 6px; } th { white-space: normal; vertical-align: bottom; } table { font-size: .875rem; } .badge { margin-left: 6px; } table:not(.no-price) :is(th, td):nth-child(3) { display: none; } }
 
   /* Where the money goes */
   .split-bar { display: flex; gap: 2px; height: 14px; margin: 4px 0 12px; border-radius: 7px; overflow: hidden; }
@@ -383,10 +385,11 @@
   </section>
 
   <section class="panel" id="table-section" hidden>
-    <h2>Compare voucher options</h2>
+    <h2>Compare voucher options for one visit</h2>
     <div class="table-wrap"><table id="table">
       <thead><tr><th>Vouchers</th><th>Pump</th><th>Pay</th><th id="rate-head">Per litre</th><th>Saved</th></tr></thead>
       <tbody id="rows"></tbody>
+      <tfoot id="too-big"></tfoot>
     </table></div>
     <div id="dead-zones" class="note" hidden></div>
   </section>
@@ -744,6 +747,30 @@
     }));
   }
 
+  // Vouchers that need a bigger fill than one visit allows, so their missing rows are explained.
+  function renderTooBig(plan) {
+    const held = active.vouchers.map((v, i) => i).filter((i) => active.vouchers[i].qty > 0);
+    const share = active.minSpendBasis === 'after_kiosk' ? 1 - active.kioskRate : 1;
+    const needed = (spend) => Math.ceil((spend / share) * 100 - 1e-7) / 100;
+    const all = needed(held.reduce((sum, i) => sum + active.vouchers[i].qty * active.vouchers[i].minSpend, 0));
+    $('too-big').replaceChildren();
+    if (all <= O.maxPump(active) + 1e-9) return false;
+
+    let label = 'Other combinations';
+    let reason = `Need more than ${TANK} L, the limit for one visit.`;
+    if (held.length === 1) {
+      const { value, minSpend, qty } = active.vouchers[held[0]];
+      const first = Math.max(...outcome.results.map((r) => r.combo[held[0]])) + 1;
+      const least = needed(first * minSpend);
+      label = `${first === qty ? qty : `${first} to ${qty}`}\u00a0×\u00a0${money(value)}`;
+      reason = `${first === qty ? 'Needs' : 'Need at least'} ${money(least)}${price ? `, about ${(least / price.value).toFixed(1)} L` : ''}. The limit for one visit is ${TANK} L.`;
+    }
+    const planned = !plan.tooMany && plan.visits.length > 1 && plan.unused.every((q) => q === 0);
+    $('too-big').append(el('tr', null, el('td', { colspan: $('table').tHead.rows[0].cells.length }, el('strong', null, label), reason,
+      planned ? ' ' : null, planned ? el('a', { href: '#plan-section' }, `Use them all over ${plan.visits.length} visits`) : null)));
+    return true;
+  }
+
   function renderChosen() {
     renderReceipt(outcome.results.find((r) => comboKey(r.combo) === chosen) || outcome.best);
   }
@@ -870,6 +897,8 @@
 
   function renderPlan() {
     const plan = O.planVouchers(active);
+    const tooBig = renderTooBig(plan);
+    $('table-section').hidden = outcome.results.length < 2 && !tooBig; // one option is nothing to compare
     const unused = !plan.tooMany && plan.unused.some((q) => q > 0);
     // A single visit that uses everything only repeats the answer.
     $('plan-section').hidden = plan.tooMany || !(plan.visits.length > 1 || unused);
@@ -929,7 +958,6 @@
     $('table').classList.toggle('no-price', !price);
     $('rate-head').textContent = price && price.estimated ? 'Est. per litre' : 'Per litre';
     $('chart-title').textContent = `${price && price.estimated ? 'Estimated cost' : 'Cost'} per litre by pump amount`;
-    $('table-section').hidden = outcome.results.length < 2; // one option is nothing to compare
     $('breakdown-section').hidden = best.flat;
     $('chart-section').hidden = best.flat || !price;
     renderChosen();
