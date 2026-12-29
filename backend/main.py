@@ -1,6 +1,6 @@
 """FastAPI app: the /api routes, then the static frontend."""
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -46,8 +46,12 @@ def bad_image(request: Request, error: ImageError):
 
 
 @app.get("/api/prices")
-def api_prices():
-    return get_prices()
+def api_prices(response: Response):
+    data = get_prices()
+    if not data["stale"]:
+        # For Vercel's CDN: its functions cannot write the cache file. Browsers still ask every time.
+        response.headers["Cache-Control"] = "public, max-age=0, s-maxage=21600"
+    return data
 
 
 @app.post("/api/read-receipt")

@@ -96,7 +96,7 @@ p=3.56, card $3 min $50, vouchers $4 min $50:
 - `as_of_date` is the date that price last changed, not the date it was checked.
 - The CSV has a source line first and a second, unrelated SingStat table below the brand rows. Stop at the blank line after the brand rows.
 - Reject prices outside 1.50 to 5.00.
-- Cache for 6 hours in `backend/.cache/`. If a refresh fails, return the old cache with `stale: true`. With no cache, return 502.
+- Cache for 6 hours in `backend/.cache/`. Vercel functions cannot write there, so fresh replies also carry `s-maxage` for its CDN. If a refresh fails, return the old cache with `stale: true`. With no cache, return 502.
 - Use a generic User-Agent with no personal details.
 
 **`POST /api/read-receipt`** takes `{"image": "data:image/jpeg;base64,..."}`. JSON avoids a multipart dependency.

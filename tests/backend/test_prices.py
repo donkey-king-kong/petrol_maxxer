@@ -85,3 +85,10 @@ def test_route_returns_502_without_prices_or_cache(tmp_path, monkeypatch):
     response = TestClient(app).get("/api/prices")
     assert response.status_code == 502
     assert "Type your price" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("stale", [False, True])
+def test_only_fresh_prices_are_cached_by_the_cdn(monkeypatch, stale):
+    monkeypatch.setattr("backend.main.get_prices", lambda: {"prices": [], "stale": stale})
+    response = TestClient(app).get("/api/prices")
+    assert ("s-maxage" in response.headers.get("Cache-Control", "")) is not stale

@@ -21,6 +21,12 @@ Then open <http://localhost:8000>.
 
 A DeepSeek key is optional and only used to read receipt images. Without one the calculator, live prices and manual receipt entry still work. `.env` is gitignored; never commit it.
 
+## Deploy to Vercel
+
+1. In the project's Settings, set **Root Directory** to the repository root (leave it empty), not `backend`. `pyproject.toml` tells Vercel where the app is.
+2. For receipt photos, add `DEEPSEEK_API_KEY` under Environment Variables. `.env` is not deployed. The site is public, so anyone with the link can then read receipts on your DeepSeek balance.
+3. Redeploy.
+
 ## Features
 
 - Best pump amount for every voucher combination, with a breakdown, a cost-per-litre chart and dead zone warnings.
