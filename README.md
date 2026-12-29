@@ -1,5 +1,7 @@
 # petrol_maxxer
 
+On screen the app is called **Petrol Maxxer**.
+
 Calculates the petrol pump amount that gets the lowest cost per litre after stacking fuel vouchers, kiosk discounts and credit card rebates. Built for Singapore (SGD).
 
 For example ($3.56/L, 23% kiosk discount, two $4-off-$50 vouchers, $3 card rebate on $50 nett) it says: **pump $100.00 using 2 vouchers and pay $67.84**.
