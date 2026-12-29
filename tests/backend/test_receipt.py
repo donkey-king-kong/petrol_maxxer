@@ -81,3 +81,40 @@ def test_route(caplog):
     finally:
         app.dependency_overrides.clear()
     assert url().split(",")[1] not in caplog.text
+
+
+@pytest.fixture
+def deepseek(monkeypatch):
+    """The real get_client, but with a client that replays replies and records what was sent."""
+    fake = FakeDeepSeek(REPLY)
+    monkeypatch.setattr("backend.main.DeepSeekClient", lambda *args: fake)
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-key")
+    return fake
+
+
+@pytest.mark.parametrize("sent", [{}, {"passcode": ""}, {"passcode": "Correct horse"}, {"passcode": "caf\u00e9"}])
+def test_nothing_is_sent_without_the_right_passcode(monkeypatch, deepseek, sent):
+    monkeypatch.setenv("RECEIPT_PASSCODE", "correct horse")
+    response = TestClient(app).post("/api/read-receipt", json={"image": url(), **sent})
+    assert response.status_code == 401
+    assert deepseek.requests == []
+
+
+def test_the_right_passcode_reads_the_receipt(monkeypatch, deepseek):
+    monkeypatch.setenv("RECEIPT_PASSCODE", "correct horse")
+    monkeypatch.setenv("VERCEL", "1")
+    response = TestClient(app).post("/api/read-receipt", json={"image": url(), "passcode": " correct horse "})
+    assert response.json()["final_total"] == 67.84
+    assert "correct horse" not in str(deepseek.requests)
+
+
+@pytest.mark.parametrize("name", ["VERCEL", "VERCEL_ENV", "AWS_LAMBDA_FUNCTION_NAME"])
+def test_photo_reading_is_off_on_the_public_site_without_a_passcode(monkeypatch, deepseek, name):
+    monkeypatch.setenv(name, "1")
+    response = TestClient(app).post("/api/read-receipt", json={"image": url()})
+    assert response.status_code == 503
+    assert deepseek.requests == []
+
+
+def test_no_passcode_is_needed_on_your_own_computer(deepseek):
+    assert TestClient(app).post("/api/read-receipt", json={"image": url()}).status_code == 200

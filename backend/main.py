@@ -1,5 +1,7 @@
 """FastAPI app: the /api routes, then the static frontend."""
 
+import hmac
+
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,19 +17,36 @@ app = FastAPI(title="petrol_maxxer")
 
 class Upload(BaseModel):
     image: str  # a data URL; checked in receipt.check_image
+    passcode: str = ""
+
+
+class WrongPasscode(Exception):
+    """The passcode is missing or wrong, so nothing is sent to DeepSeek."""
+
+
+def check_passcode(body: Upload) -> None:
+    expected = load_config().passcode
+    if expected and not hmac.compare_digest(body.passcode.strip().encode(), expected.encode()):
+        raise WrongPasscode
 
 
 def get_client() -> DeepSeekClient:
     config = load_config()
-    if not config.api_key:
+    # On the public site a key without a passcode would let anyone spend its balance.
+    if not config.api_key or (config.hosted and not config.passcode):
         raise NotConfigured
     return DeepSeekClient(config.api_key, config.base_url, config.model)
 
 
 @app.exception_handler(NotConfigured)
 def not_configured(request: Request, error: NotConfigured):
-    detail = "Image reading is off: add DEEPSEEK_API_KEY to .env, or enter the numbers manually."
+    detail = "Photo reading is turned off here. Enter the numbers manually with Type it in."
     return JSONResponse({"detail": detail}, status_code=503)
+
+
+@app.exception_handler(WrongPasscode)
+def wrong_passcode(request: Request, error: WrongPasscode):
+    return JSONResponse({"detail": "That passcode is not right."}, status_code=401)
 
 
 @app.exception_handler(DeepSeekError)
@@ -56,6 +75,7 @@ def api_prices(response: Response):
 
 @app.post("/api/read-receipt")
 def api_read_receipt(body: Upload, client: DeepSeekClient = Depends(get_client)) -> Extracted:
+    check_passcode(body)
     return read_receipt(body.image, client)
 
 

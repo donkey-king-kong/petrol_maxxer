@@ -208,6 +208,7 @@
   /* Receipt photo */
   #drop.over { outline: 2px solid var(--accent); outline-offset: -2px; }
   .photo { display: flex; align-items: center; gap: 16px; padding: 12px 16px; }
+  #passcode { width: 160px; max-width: none; text-align: left; }
   .photo > div { display: grid; gap: 4px; justify-items: start; }
   #thumb { width: 72px; max-height: 104px; object-fit: cover; border-radius: 8px; }
   /* Stays rendered when empty, so screen readers announce what appears in it. */
@@ -459,6 +460,7 @@
             <button type="button" id="remove-image" class="plain">Remove photo</button>
           </div>
         </div>
+        <label class="row" id="passcode-row" hidden>Passcode<span class="value"><input type="password" id="passcode" autocomplete="off" autocapitalize="none" spellcheck="false"></span></label>
         <button type="button" id="choose" class="row"></button>
       </div>
       <form id="receipt-fields" class="rows" autocomplete="off" novalidate>
@@ -1556,7 +1558,9 @@
     }
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(data && typeof data.detail === 'string' ? data.detail : 'The request failed.');
+      const error = new Error(data && typeof data.detail === 'string' ? data.detail : 'The request failed.');
+      error.status = response.status;
+      throw error;
     }
     if (!data) throw new Error('The server sent an unreadable reply.');
     return data;
@@ -1599,6 +1603,8 @@
   const ORDER_NAMES = { vouchers_first: 'after vouchers', kiosk_first: 'before vouchers' };
   const MAX_SIDE = 2000;
   let image = null; // JPEG data URL ready to send
+  const PASSCODE = 'petrol_maxxer.passcode'; // kept in this browser once it has worked
+  let askPasscode = false; // the server wants a passcode this browser does not have
   let imageNumber = 0; // bumps when the image changes, so a late reply is ignored
 
   const MAIN_FIELDS = ['gross', 'final_total', 'litres']; // all the result needs; the rest are discounts
@@ -1749,6 +1755,7 @@
     imageNumber++;
     image = url;
     $('chosen').hidden = !url;
+    $('passcode-row').hidden = !url || !askPasscode;
     $('read').disabled = false;
     if (url) $('thumb').src = url; else $('thumb').removeAttribute('src');
     $('choose').replaceChildren(icon('photo'), url ? 'Choose another photo' : 'Choose a photo');
@@ -1807,20 +1814,53 @@
   // A file dropped just outside the box must not navigate away from the page.
   for (const type of ['dragover', 'drop']) window.addEventListener(type, (event) => event.preventDefault());
 
-  $('read').addEventListener('click', async () => {
+  function keepPasscode(code) {
+    try {
+      if (code) localStorage.setItem(PASSCODE, code); else localStorage.removeItem(PASSCODE);
+    } catch (error) { /* storage blocked, so it is asked for again next time */ }
+  }
+
+  // The server only says that it needs a passcode once a photo is sent, so ask for it then.
+  function needPasscode(tried) {
+    askPasscode = true;
+    keepPasscode('');
+    $('passcode-row').hidden = false;
+    $('passcode').setAttribute('aria-invalid', String(tried));
+    if (tried) fail('That passcode is not right. Try again.');
+    else say('photo', 'Enter the passcode, then choose Read receipt.');
+    $('read').disabled = false;
+    $('passcode').focus();
+    $('passcode').select();
+  }
+
+  async function readPhoto() {
     const number = imageNumber;
+    let passcode = $('passcode').value.trim();
+    if (askPasscode && !passcode) return needPasscode(false);
+    try { passcode = passcode || localStorage.getItem(PASSCODE) || ''; } catch (error) { /* storage blocked */ }
     $('read').disabled = true;
     say('photo', 'Reading the receipt…');
     try {
-      const data = await api('/api/read-receipt', { image });
+      const data = await api('/api/read-receipt', { image, passcode });
+      askPasscode = false;
+      $('passcode').removeAttribute('aria-invalid');
+      $('passcode-row').hidden = true;
+      if (passcode) keepPasscode(passcode);
       if (number !== imageNumber) return;
       say('photo', '');
       showReceipt(data);
     } catch (error) {
-      if (number === imageNumber) fail(error.message);
+      if (number !== imageNumber) return;
+      if (error.status === 401) needPasscode(Boolean(passcode)); else fail(error.message);
     } finally {
       if (number === imageNumber) $('read').disabled = false;
     }
+  }
+  $('read').addEventListener('click', readPhoto);
+  $('passcode').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || $('read').disabled) return;
+    event.preventDefault();
+    readPhoto();
   });
   $('receipt-mode').addEventListener('change', (event) => showView(event.target.value));
   $('receipt-fields').addEventListener('input', (event) => {

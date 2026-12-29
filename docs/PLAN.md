@@ -100,11 +100,14 @@ p=3.56, card $3 min $50, vouchers $4 min $50:
 - Fetch once per Singapore calendar day and cache in `backend/.cache/`. One request brings every brand and grade, so changing the selection never sends another. Vercel functions cannot write there, so fresh replies also carry an `s-maxage` that ends at midnight, for its CDN. If a refresh fails, return the old cache with `stale: true`. With no cache, return 502.
 - Use a generic User-Agent with no personal details.
 
-**`POST /api/read-receipt`** takes `{"image": "data:image/jpeg;base64,..."}`. JSON avoids a multipart dependency.
+**`POST /api/read-receipt`** takes `{"image": "data:image/jpeg;base64,...", "passcode": "..."}`. JSON avoids a multipart dependency.
 - PNG or JPEG only, checked by file signature, at most 8 MB decoded. Otherwise 422, or 413 if too big.
 - Sent to `deepseek-flash` as an `image_url` content part with JSON output and thinking disabled. `deepseek-v4-pro` does not take images.
 - Returns `gross, coupon_total, kiosk_discount, total_before_card, card_discount, final_total, litres` (positive number or null) and `brand, grade, date` (text or null). The prompt says to copy only what is printed and never calculate.
 - The image is never logged or stored.
+- With `RECEIPT_PASSCODE` set, a missing or wrong passcode gets 401 before anything is sent to DeepSeek. On Vercel, a key without a passcode counts as off (503), so the public site never spends the balance by accident. Locally the passcode is optional.
+- The page shows the passcode field after the first 401, and keeps a passcode that worked under `petrol_maxxer.passcode`.
+- Replies are capped at 500 tokens.
 
 ## Receipt analysis (`frontend/receipt.js`)
 

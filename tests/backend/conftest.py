@@ -33,7 +33,8 @@ class FakeDeepSeek(DeepSeekClient):
 def no_key_or_network(monkeypatch):
     """A real .env or socket must never be used by a test."""
     monkeypatch.setattr("backend.config.load_dotenv", lambda *args, **kwargs: None)
-    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    for name in ["DEEPSEEK_API_KEY", "RECEIPT_PASSCODE", "VERCEL", "VERCEL_ENV", "AWS_LAMBDA_FUNCTION_NAME"]:
+        monkeypatch.delenv(name, raising=False)
 
     def refuse(*args, **kwargs):
         raise AssertionError("tests must not use the network")

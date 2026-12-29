@@ -10,6 +10,7 @@ log = logging.getLogger("uvicorn.error")
 
 TIMEOUT_SECONDS = 15
 ATTEMPTS = 2
+MAX_REPLY_TOKENS = 500  # a receipt needs about 100; this caps the cost
 NO_RETRY = {401: "DeepSeek rejected the API key", 402: "The DeepSeek account has no balance"}
 
 T = TypeVar("T", bound=BaseModel)
@@ -37,6 +38,7 @@ class DeepSeekClient:
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "thinking": {"type": "disabled"},
             "response_format": {"type": "json_object"},
+            "max_tokens": MAX_REPLY_TOKENS,
         }
 
         problem = "DeepSeek request failed"

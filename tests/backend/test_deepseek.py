@@ -24,6 +24,7 @@ def test_request_uses_json_mode_with_thinking_off():
     assert body["model"] == "test-model"
     assert body["thinking"] == {"type": "disabled"}
     assert body["response_format"] == {"type": "json_object"}
+    assert body["max_tokens"] == 500
 
 
 @pytest.mark.parametrize("bad", ["   ", "not json", {"wrong": 1}, 500, httpx.ReadTimeout("slow")])

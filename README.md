@@ -26,7 +26,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 ## Deploy to Vercel
 
 1. In the project's Settings, set **Root Directory** to the repository root (leave it empty), not `backend`. `pyproject.toml` tells Vercel where the app is.
-2. For receipt photos, add `DEEPSEEK_API_KEY` under Environment Variables. `.env` is not deployed. The site is public, so anyone with the link can then read receipts on your DeepSeek balance.
+2. For receipt photos, add `DEEPSEEK_API_KEY` under Environment Variables. Also add `RECEIPT_PASSCODE`, a long passcode of your choice: the site is public, and reading a photo spends your DeepSeek balance. Without a passcode, photo reading stays off on Vercel. `.env` is not deployed.
 3. Redeploy.
 
 ## Features
@@ -44,7 +44,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 
 ## Receipt photos
 
-The photo is shrunk in your browser to at most 2000px and re-saved as JPEG, which strips location data. It is then sent to DeepSeek, so cover any card number first. The server does not log or store it. DeepSeek only copies the printed numbers; all the maths is done by the code.
+The photo is shrunk in your browser to at most 2000px and re-saved as JPEG, which strips location data. It is then sent to DeepSeek, so cover any card number first. The server does not log or store it. If `RECEIPT_PASSCODE` is set, the page asks for it the first time, and nothing is sent to DeepSeek until it is right. Your browser then remembers it. DeepSeek only copies the printed numbers; all the maths is done by the code.
 
 ## Pump prices
 
