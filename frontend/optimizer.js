@@ -331,7 +331,20 @@
     return { total, voucherVisits: visits.length };
   }
 
-  // Best $/L across all combinations at each pump amount, for the chart.
+  // The first whole cent at which the card discount applies to this combo, or past the top.
+  function firstCardCent(combo, s) {
+    let low = 1;
+    let high = maxCents(s) + 1;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if (computeFill(mid / 100, combo, s).cardApplied) high = mid;
+      else low = mid + 1;
+    }
+    return low;
+  }
+
+  // Best $/L across all combinations at each pump amount, for the chart. Each point also says
+  // which combination wins there and whether the card discount applies to it.
   function chartSeries(s) {
     const { tooMany, best, results } = optimise(s);
     if (tooMany || !best) return [];
@@ -341,20 +354,61 @@
     const step = Math.max(1, Math.ceil((top - start) / 1500));
     const samples = new Set([top]);
     for (let c = start; c <= top; c += step) samples.add(c);
-    for (const r of results) {
-      const c = Math.round(r.P * 100);
-      for (const near of [c - 1, c]) if (near >= start) samples.add(near);
-    }
-    const info = results.map((r) => [voucherTotal(r.combo, s), requiredSpend(r.combo, s)]);
+    const info = results.map((r) => {
+      const V = voucherTotal(r.combo, s);
+      const minSpend = requiredSpend(r.combo, s);
+      // Sample each side of every step, so drops and dead zones are exact to the cent.
+      let eligibleFrom = ceilCents(minSpend);
+      while (eligibleFrom <= top && !evaluate(eligibleFrom / 100, V, minSpend, s).eligible) eligibleFrom++;
+      const steps = [Math.round(r.P * 100), eligibleFrom];
+      if (s.card.enabled) steps.push(firstCardCent(r.combo, s));
+      for (const c of steps) {
+        for (const near of [c - 1, c]) if (near >= start && near <= top) samples.add(near);
+      }
+      return { combo: r.combo, V, minSpend, used: vouchersUsed(r.combo) };
+    });
     return [...samples].sort((a, b) => a - b).map((cents) => {
       const P = cents / 100;
-      let lowest = Infinity;
-      for (const [V, minSpend] of info) {
-        const r = evaluate(P, V, minSpend, s);
-        if (r.eligible) lowest = Math.min(lowest, r.final);
+      let won = null;
+      let lowest = null;
+      for (const one of info) {
+        const r = evaluate(P, one.V, one.minSpend, s);
+        if (!r.eligible) continue;
+        // Ties go the same way as the headline: more voucher money, then fewer vouchers.
+        if (!won || r.final < lowest.final - EPS || (r.final <= lowest.final + EPS
+          && (one.V > won.V + EPS || (one.V > won.V - EPS && one.used < won.used)))) {
+          won = one;
+          lowest = r;
+        }
       }
-      return { P, costPerLitre: (s.pricePerLitre * lowest) / P };
-    }).filter((point) => Number.isFinite(point.costPerLitre));
+      return won && {
+        P,
+        costPerLitre: (s.pricePerLitre * lowest.final) / P,
+        combo: won.combo,
+        vouchersUsed: won.used,
+        cardApplied: lowest.cardApplied,
+        deadZone: won.used > 0 && s.card.enabled && !lowest.cardApplied,
+      };
+    }).filter(Boolean);
+  }
+
+  // Where the curve drops and what starts there, and the stretches that are dead zones.
+  function chartMarks(points, s) {
+    const drops = [];
+    const zones = [];
+    points.forEach((point, i) => {
+      const before = points[i - 1];
+      if (point.deadZone) {
+        if (before && before.deadZone) zones[zones.length - 1].to = point.P;
+        else zones.push({ from: point.P, to: point.P });
+      }
+      if (!before || point.costPerLitre > before.costPerLitre - EPS) return;
+      const vouchers = point.vouchersUsed > 0 && point.combo.join() !== before.combo.join();
+      // The card starts here if this combination did not already have it just below.
+      const card = point.cardApplied && !computeFill(before.P, point.combo, s).cardApplied;
+      if (vouchers || card) drops.push({ index: i, P: point.P, combo: point.combo, vouchersUsed: point.vouchersUsed, vouchers, card });
+    });
+    return { drops, zones };
   }
 
   // Pump amounts where the combo's vouchers work but the card discount does not.
@@ -409,6 +463,7 @@
     planVouchers,
     monthlySavings,
     chartSeries,
+    chartMarks,
     deadZoneRange,
     validate,
   };

@@ -334,6 +334,29 @@ test('chart series is the best $/L at each pump amount and includes the optimum'
   assert.ok(points.some((p) => Math.abs(p.P - best.P) < 1e-9));
 });
 
+test('chart marks name what starts at each drop, and where the dead zone is', () => {
+  const s = settings();
+  const points = O.chartSeries(s);
+  const { drops, zones } = O.chartMarks(points, s);
+  assert.deepEqual(drops.map((d) => [d.P, d.vouchers, d.card, d.combo]), [
+    [50, true, false, [1]],
+    [68.94, false, true, [1]],
+    [100, true, false, [2]],
+  ]);
+  assert.deepEqual(zones, [{ from: 50, to: 68.93 }]);
+  const at = (P) => points.find((point) => point.P === P);
+  assert.equal(at(68.93).deadZone, true);
+  assert.equal(at(68.94).cardApplied, true);
+  assert.deepEqual(at(100).combo, [2]);
+});
+
+test('there is no dead zone on the chart without a card', () => {
+  const s = settings({ card: { enabled: false } });
+  const { drops, zones } = O.chartMarks(O.chartSeries(s), s);
+  assert.deepEqual(zones, []);
+  assert.deepEqual(drops.map((d) => d.P), [50, 100]);
+});
+
 test('validation names the bad fields', () => {
   assert.deepEqual(O.validate(settings()), {});
   const errors = O.validate(settings({
