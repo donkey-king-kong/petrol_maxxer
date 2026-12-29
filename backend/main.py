@@ -59,5 +59,14 @@ def api_read_receipt(body: Upload, client: DeepSeekClient = Depends(get_client))
     return read_receipt(body.image, client)
 
 
+class FreshFiles(StaticFiles):
+    """Makes browsers check for a newer file on every load. An unchanged one is a short 304 reply."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 # Only frontend/ is served. Keep this last so it does not shadow /api.
-app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
+app.mount("/", FreshFiles(directory=ROOT / "frontend", html=True), name="frontend")
