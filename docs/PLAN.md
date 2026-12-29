@@ -14,6 +14,7 @@ backend/
 frontend/
   optimizer.js     pure maths
   receipt.js       pure receipt analysis, on top of optimizer.js
+  compare.js       pure price lookup and comparison of saved setups
   index.html       UI, CSS and page JS inline
 tests/
   js/*.test.js
@@ -136,6 +137,10 @@ Shown in this order, leaving out what cannot be worked out:
 ## Saved setups
 
 Kept in `localStorage` under `petrol_maxxer.setups` as `{ loaded, items: [{ id, name, settings }] }`. `settings` holds brand, grade, kiosk rate, vouchers, card, order and minimum-spend basis, never the price, so a loaded setup uses today's. Every stored field is checked on load. A name that is taken gets a number. "Clear all" forgets which setup is loaded but never deletes one.
+
+## Where to pump (`frontend/compare.js`)
+
+Shown on the Before tab when two or more saved setups are complete. Each setup's best fill is worked out at the selected grade and its own brand's price, cheapest first. SPC, Esso and Sinopec are estimates, so an estimate is never marked "Cheapest" over another brand, and the card gives the pump price at which it stops (or would start) winning. A brand that lists its grades but not this one says so. Without prices the setups are ranked by percentage saved. Tapping a row loads that setup and keeps the selected grade.
 
 ## Commit order
 

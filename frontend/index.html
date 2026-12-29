@@ -45,9 +45,9 @@
   .col-results { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-content: start; }
   @media (min-width: 900px) {
     .bar > div { padding-inline: 24px; }
-    main { padding: 24px 24px 40px; gap: 20px 32px; grid-template-columns: 380px minmax(0, 1fr); grid-template-rows: auto 1fr; }
-    .result { grid-column: 2; }
-    .col-inputs { grid-column: 1; grid-row: 1 / span 2; }
+    main { padding: 24px 24px 40px; gap: 20px 32px; grid-template-columns: 380px minmax(0, 1fr); grid-template-rows: auto auto 1fr; }
+    .result, #compare-section { grid-column: 2; }
+    .col-inputs { grid-column: 1; grid-row: 1 / span 3; }
     .col-results { grid-column: 2; }
   }
 
@@ -136,6 +136,17 @@
     main.after .col-inputs { display: contents; }
     main.after #reset { order: 1; justify-self: center; margin-top: 0; }
   }
+
+  /* Where to pump */
+  main.after #compare-section { display: none; }
+  #compare-rows { list-style: none; margin: 8px -10px 0; padding: 0; display: grid; gap: 2px; }
+  #compare-rows button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px; border-radius: 10px; background: none; color: var(--label); font-weight: 400; text-align: left; }
+  #compare-rows button:hover { background: var(--fill); opacity: 1; }
+  #compare-rows button[aria-current=true] { background: var(--soft); }
+  #compare-rows button > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  #compare-rows small { color: var(--label-2); font-size: .8125rem; }
+  #compare-rows button > .price { flex: none; justify-items: end; text-align: right; }
+  #compare-rows .title, #compare-rows strong { font-weight: 600; }
 
   /* Saved setups */
   main.after #setups { display: none; }
@@ -307,6 +318,13 @@
     </div>
   </section>
 
+  <section class="panel" id="compare-section" aria-labelledby="compare-title" hidden>
+    <h2 id="compare-title">Where to pump</h2>
+    <p class="muted" id="compare-basis"></p>
+    <ol id="compare-rows"></ol>
+    <p class="note" id="compare-note" hidden></p>
+  </section>
+
   <div class="col-inputs">
   <section class="block" id="setups" aria-labelledby="setups-title" hidden>
     <h2 id="setups-title">My setups</h2>
@@ -475,6 +493,7 @@
 
 <script src="optimizer.js"></script>
 <script src="receipt.js"></script>
+<script src="compare.js"></script>
 <script>
 'use strict';
 (function () {
@@ -560,6 +579,7 @@
   }
 
   const hidden = (text) => el('span', { class: 'sr-only' }, text);
+  const smooth = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
   // ---- form ----
 
@@ -678,15 +698,9 @@
     for (const input of $('grades').querySelectorAll('input')) fill(input);
   }
 
-  // The brand's own price, or the average of the brands that publish one.
   function findPrice() {
-    if (!settings.brand) return null;
-    const rows = prices.filter((p) => p.grade === settings.grade);
-    const own = rows.find((p) => p.brand === settings.brand);
-    if (own) return { value: own.listed_price_per_litre, estimated: false, since: own.as_of_date };
-    if (!rows.length) return null;
-    const value = rows.reduce((sum, p) => sum + p.listed_price_per_litre, 0) / rows.length;
-    return { value, estimated: true, from: rows.map((p) => p.brand).sort().reverse().join(' and ') };
+    const found = window.Compare.priceFor(prices, settings.brand, settings.grade);
+    return found && !found.notSold ? found : null;
   }
 
   // Under the Petrol card: only what the line under the answer does not say.
@@ -970,7 +984,77 @@
     $('setups-title').classList.toggle('sr-only', !store.items.length && !deleted);
   }
 
-  function renderCompare() {}
+  // ---- where to pump ----
+
+  let compared = ''; // what the card was last worked out from, as the maths is not free
+
+  const PROBLEMS = {
+    notSold: (r) => `${r.brand} does not sell ${GRADES[settings.grade]}`,
+    noBrand: () => 'No brand chosen, so no price',
+    noPrice: () => 'No price for this grade',
+    noResult: () => 'Too many vouchers to compare',
+  };
+
+  function compareRow(row, result, digits, first) {
+    const { best, problem } = row;
+    const fill = problem ? PROBLEMS[problem](row)
+      : best.flat ? 'Any amount, same rate'
+        : `Pump ${money(best.P)}, pay ${money(best.final)}`;
+    const figure = problem ? null : el('span', { class: 'price' },
+      el('strong', null, result.byPrice ? `$${row.cost.toFixed(digits)}/L` : `${off(best.savingsRate)} off`),
+      row.estimated ? el('small', null, 'estimated') : null);
+    const button = el('button', { type: 'button', 'data-compare': row.id, 'aria-current': String(store.loaded === row.id) },
+      el('span', null,
+        el('span', { class: 'title' }, row.name, first && result.clear ? ' ' : null,
+          first && result.clear ? el('span', { class: 'badge' }, result.byPrice ? 'Cheapest' : 'Saves most') : null),
+        el('small', null, fill)),
+      figure);
+    button.addEventListener('click', () => {
+      const { grade } = settings; // the figures shown are for this grade, so keep it
+      loadSetup(row.id);
+      if (!problem) {
+        settings.grade = grade;
+        fillForm();
+        changed();
+        renderSetups();
+      }
+      renderCompare();
+      $('compare-rows').querySelector(`[data-compare="${CSS.escape(row.id)}"]`)?.focus({ preventScroll: true });
+      $('result').scrollIntoView({ block: 'nearest', behavior: smooth() });
+    });
+    return el('li', null, button);
+  }
+
+  function breakEvenText({ subject, rival, price, leads }) {
+    const who = subject.brand === rival.brand ? subject.name : subject.brand;
+    const other = rival.brand || rival.name;
+    const below = `$${price.toFixed(2)}/L`;
+    const text = leads
+      ? `${who} is cheaper than ${other} as long as its pump price is below ${below}.`
+      : `${who} would be cheaper than ${other} if its pump price were below ${below}.`;
+    return rival.estimated ? `${text} This takes the ${other} estimate as right.` : text;
+  }
+
+  function renderCompare() {
+    const ready = store.items.filter((i) => complete(i.settings));
+    const show = ready.length > 1 && priceState !== 'loading';
+    $('compare-section').hidden = !show;
+    const state = show ? JSON.stringify([ready, settings.grade, prices, priceState, store.loaded, stale]) : '';
+    if (state === compared) return;
+    compared = state;
+    if (!show) return;
+
+    const result = window.Compare.compareSetups(ready, prices, settings.grade, TANK);
+    // Show a third decimal only if two different costs would otherwise look the same.
+    const costs = [...new Set(result.rows.filter((r) => Number.isFinite(r.cost)).map((r) => r.cost.toFixed(6)))].map(Number);
+    const digits = new Set(costs.map((c) => c.toFixed(2))).size < costs.length ? 3 : 2;
+    $('compare-basis').textContent = result.byPrice
+      ? `Your saved setups at ${GRADES[settings.grade]}, cheapest first.`
+      : 'Prices are unavailable, so these are ranked by the percentage you save.';
+    $('compare-rows').replaceChildren(...result.rows.map((row, i) => compareRow(row, result, digits, i === 0)));
+    $('compare-note').hidden = !result.breakEven;
+    $('compare-note').replaceChildren(...(result.breakEven ? [icon('warning'), el('span', null, breakEvenText(result.breakEven))] : []));
+  }
 
   // ---- results ----
 
@@ -1264,6 +1348,7 @@
     const best = outcome && outcome.best;
     renderInsights();
     renderSetups();
+    renderCompare();
 
     $('empty').hidden = Boolean(best);
     $('answer').hidden = !best;

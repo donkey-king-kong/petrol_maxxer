@@ -32,6 +32,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 ## Features
 
 - **My setups**: save your discounts under a name and load them with one tap. They stay in your browser, and the price is always today's.
+- **Where to pump**: with two or more saved setups, they are ranked by cost per litre at each brand's price. Estimated prices are marked, with the price at which the ranking would change.
 - Two tabs: **Before pumping** to find the cheapest fill, and **After pumping** (`#after`) to check a receipt.
 - Best pump amount for every voucher combination, with a breakdown, a cost-per-litre chart and dead zone warnings.
 - A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It finds the split with the lowest cost per litre overall, and assumes the card discount works on every visit.
@@ -56,7 +57,7 @@ The default matches a real SPC receipt: vouchers, then the kiosk percentage, the
 ## Tests
 
 ```
-npm test           # optimiser and receipt analysis (Node)
+npm test           # optimiser, receipt analysis and comparison (Node)
 python -m pytest   # backend; no network or key needed
 ```
 
