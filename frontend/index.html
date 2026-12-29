@@ -213,6 +213,16 @@
   #figures dt { color: var(--label-2); font-size: .8125rem; }
   #figures dd { margin: 2px 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; }
   @media (min-width: 1000px) { #figures { grid-template-columns: none; grid-auto-flow: column; justify-content: space-between; } }
+  #savings { margin-top: 16px; font-size: 1.1875rem; line-height: 1.4; text-wrap: pretty; }
+  #savings strong { font-weight: 700; }
+  #savings small { display: inline-block; color: var(--label-2); font-size: .875rem; }
+  #figures:empty { display: none; }
+  #monthly { margin-top: 16px; }
+  .monthly-row { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: .9375rem; cursor: text; }
+  .monthly-row .value { height: 44px; }
+  #monthly-saving { font-weight: 600; }
+  #monthly-saving small { display: block; color: var(--label-2); font-size: .8125rem; font-weight: 400; }
+  #monthly-saving.bad { font-size: .8125rem; font-weight: 400; }
   #price-line { margin-top: 12px; }
   .note { display: flex; gap: 8px; align-items: flex-start; color: var(--label-2); font-size: .9375rem; margin-top: 16px; }
   .note .icon { color: var(--amber); }
@@ -312,7 +322,12 @@
     <div id="answer" hidden>
       <p id="headline"></p>
       <p id="repeat" class="muted" hidden></p>
+      <p id="savings"></p>
       <dl id="figures"></dl>
+      <div id="monthly">
+        <label class="monthly-row">Fill-ups a month<span class="value"><input type="number" id="fills" min="1" max="60" step="1" inputmode="numeric" placeholder="Optional"></span></label>
+        <p id="monthly-saving"></p>
+      </div>
       <p id="price-line" class="muted"></p>
       <p id="dead-zone" class="note" hidden></p>
     </div>
@@ -1080,13 +1095,50 @@
       best.vouchersUsed ? `using ${used}${kinds}` : 'using no vouchers'];
   }
 
+  function renderSavings(best) {
+    $('savings').replaceChildren(...(best.flat
+      ? ['You save ', el('strong', null, percent(best.savingsRate)), ' compared with paying full price']
+      : ['You save ', el('strong', null, money(best.gross - best.final)), ' compared with paying full price ',
+        el('small', null, `${off(best.savingsRate)} off`)]));
+  }
+
+  // ---- fill-ups a month ----
+
+  const FILLS = 'petrol_maxxer.fills';
+  let month = { plan: null, best: null }; // the last results, so typing here does not redo them
+
+  function renderMonthly() {
+    const { plan, best } = month;
+    $('monthly').hidden = !best || best.flat;
+    if ($('monthly').hidden) return;
+    const text = $('fills').value.trim();
+    const fills = Number(text);
+    const good = Number.isInteger(fills) && fills >= 1 && fills <= 60;
+    const bad = text !== '' && !good;
+    $('fills').setAttribute('aria-invalid', String(bad));
+    $('monthly-saving').className = bad ? 'bad' : '';
+    if (bad) return $('monthly-saving').replaceChildren('Enter a whole number from 1 to 60.');
+    if (!good) return $('monthly-saving').replaceChildren();
+    const { total } = O.monthlySavings(active, fills, best, plan);
+    const amount = total >= 1 ? `$${Math.round(total)}` : money(total);
+    $('monthly-saving').replaceChildren(`About ${amount} saved in a month`,
+      active.card.enabled ? el('small', null, 'Assumes your card discount works every time.') : '');
+  }
+
+  try { $('fills').value = localStorage.getItem(FILLS) || ''; } catch (error) { /* storage blocked */ }
+  fit($('fills'));
+  $('fills').addEventListener('input', () => {
+    try { localStorage.setItem(FILLS, $('fills').value); } catch (error) { /* ignore */ }
+    fit($('fills'));
+    renderMonthly();
+  });
+
   function renderFigures(best) {
     const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
     const rate = price && figure(price.estimated ? 'Per litre, estimated' : 'Per litre', '$' + best.costPerLitre.toFixed(price.estimated ? 2 : 3));
-    const saved = figure('Discount', off(best.savingsRate));
     $('figures').replaceChildren(...(best.flat
-      ? [saved, rate]
-      : [figure('You pay', money(best.final)), figure('You save', money(best.gross - best.final)), saved, rate,
+      ? [rate]
+      : [figure('You pay', money(best.final)), rate,
         price && figure('Room needed in tank', `${best.litres.toFixed(1)} L`)]).filter(Boolean));
   }
 
@@ -1284,6 +1336,7 @@
 
   function renderPlan(best) {
     const plan = O.planVouchers(active);
+    month = { plan, best };
     const { visits } = plan;
     const tooBig = renderTooBig(plan);
     const unused = plan.unused.some((q) => q > 0);
@@ -1371,7 +1424,9 @@
     $('chart-title').textContent = `${price && price.estimated ? 'Estimated cost' : 'Cost'} per litre by pump amount`;
     $('breakdown-section').hidden = best.flat;
     $('chart-section').hidden = best.flat || !price;
+    renderSavings(best);
     renderPlan(best);
+    renderMonthly();
     renderChosen();
     renderTable();
     if (!$('chart-section').hidden) renderChart(best);
@@ -1726,6 +1781,9 @@
   $('reset').addEventListener('click', () => {
     settings = blank();
     // Saved setups stay; only which one is loaded is forgotten.
+    $('fills').value = '';
+    fit($('fills'));
+    try { localStorage.removeItem(FILLS); } catch (error) { /* ignore */ }
     store.loaded = null;
     naming = null;
     deleted = null;
