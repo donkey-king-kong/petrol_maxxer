@@ -131,6 +131,7 @@ Shown in this order, leaving out what cannot be worked out:
 - The answer card says "You save $X compared with paying full price", with the percentage smaller.
 - "Fill-ups a month" is optional and kept under `petrol_maxxer.fills`. `monthlySavings` counts the voucher plan's visits first, then the best fill without vouchers for the rest (at the headline amount if that fill is flat). No figure when the headline is flat.
 - A line under the answer names the price used, built from the price data, then "Price as of 29 Dec, Numbers.sg": `fetched_at` (when it was last checked) in Singapore time, not `as_of_date`. With `stale: true` it says the price may be out of date. The comparison card shows the same date. The note under Petrol does not repeat any of it.
+- While the headline is off screen on the Before tab, the answer stays in view: in the toolbar at 900px and up, and below that in a bar fixed to the bottom ("Pump $100 · $2.42/L"; "about" when estimated, "pay $67.84" when there is no price). Tapping it goes to the answer. The page gets bottom padding and focused fields are scrolled clear of it.
 - Under `file://`, Brand, Grade and the Photo view are hidden and everything else works.
 - The table compares fills for one visit. Voucher counts that need more than 45 L get one closing row that says so and links to the plan.
 - Draw the chart as inline SVG, with the optimum marked. Its label sits in a band below the curve with no gridlines, and is hidden while another point is being read.

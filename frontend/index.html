@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Petrol Maxxer</title>
 <meta name="theme-color" content="#f2f2f7">
 <script>
@@ -39,8 +39,8 @@
 
   /* Toolbar: the only translucent surface */
   .bar { position: sticky; top: 0; z-index: 2; background: var(--bar); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border-bottom: .5px solid var(--separator); padding-top: env(safe-area-inset-top); }
-  .bar > div { max-width: 1160px; margin: 0 auto; min-height: 52px; padding: 4px 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  main { max-width: 1160px; margin: 0 auto; padding: 16px 16px 32px; display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
+  .bar > div { max-width: 1160px; margin: 0 auto; min-height: 52px; padding: 4px max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left)); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  main { max-width: 1160px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr); }
   .col-inputs, .col-results { min-width: 0; }
   .col-results { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-content: start; }
   @media (min-width: 900px) {
@@ -76,10 +76,21 @@
   #reset { display: block; margin: 16px auto 0; font-size: .9375rem; }
   #mini { font-size: .9375rem; font-weight: 600; color: var(--label); white-space: nowrap; }
   @media (max-width: 599px) {
-    .bar:has(#mini:not([hidden])) .name { display: none; }
-    #mini { padding: 0; }
     #theme .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   }
+
+  /* The answer, pinned to the bottom of a phone while the headline is off screen */
+  #answer-bar { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; width: 100%; min-height: 52px; padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border-radius: 0; border-top: .5px solid var(--separator); background: var(--cell); color: var(--label); box-shadow: var(--shadow); }
+  #answer-bar:hover:not(:disabled), #answer-bar:active:not(:disabled) { opacity: 1; }
+  #answer-bar:active { background: var(--soft); }
+  #answer-bar:focus-visible { outline-offset: -4px; }
+  @media (max-width: 899px) {
+    #mini { display: none; }
+    /* Room under the footer, and for a focused field, so the pinned answer never covers them. */
+    html.has-bar { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+    html.has-bar body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  }
+  @media (min-width: 900px) { #answer-bar { display: none; } }
 
   /* Switch */
   #theme { display: inline-flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0; background: none; color: var(--label-2); font-size: .9375rem; font-weight: 400; }
@@ -166,6 +177,9 @@
   .undo span { min-width: 0; overflow-wrap: anywhere; color: var(--label-2); font-size: .9375rem; }
   .undo button { flex: none; font-weight: 600; }
   button.row { overflow-wrap: anywhere; }
+
+  /* The narrowest phones: five grades, and longer choices, still fit. */
+  @media (max-width: 359px) { .segments span { padding: 0 4px; line-height: 1.2; text-align: center; white-space: normal; } }
 
   /* Vouchers */
   .voucher .head { min-height: 44px; padding-block: 0; }
@@ -258,6 +272,7 @@
   .badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: .75rem; font-weight: 600; }
   table.no-price :is(th, td):nth-child(4) { display: none; }
   @container (max-width: 480px) { th, td { padding-inline: 6px; } th { white-space: normal; vertical-align: bottom; } table { font-size: .875rem; } .badge { margin-left: 6px; } table:not(.no-price) :is(th, td):nth-child(3) { display: none; } }
+  @container (max-width: 300px) { table :is(th, td) { padding-inline: 4px; } }
 
   /* Where the money goes */
   .split-bar { display: flex; gap: 2px; height: 14px; margin: 4px 0 12px; border-radius: 7px; overflow: hidden; }
@@ -334,7 +349,7 @@
       <ul id="steps"></ul>
     </div>
     <div id="answer" hidden>
-      <p id="headline"></p>
+      <p id="headline" tabindex="-1"></p>
       <p id="repeat" class="muted" hidden></p>
       <p id="savings"></p>
       <dl id="figures"></dl>
@@ -519,6 +534,7 @@
   </div>
   </div>
 </main>
+<button type="button" id="answer-bar" hidden></button>
 <footer>Shell and Caltex prices from <a href="https://numbers.sg/prices/petrol/" target="_blank" rel="noopener">Numbers.sg</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></footer>
 
 <script src="optimizer.js"></script>
@@ -1495,10 +1511,36 @@
       + (active.card.enabled ? ' It assumes your card discount works on every visit.' : '');
   }
 
-  // The answer stays in view in the toolbar while the headline is scrolled away.
+  // The answer stays in view while the headline is scrolled away: in the toolbar on a wide
+  // screen, pinned to the bottom on a phone.
   function showMini() {
     const box = $('headline').getBoundingClientRect();
-    $('mini').hidden = isAfter() || !(outcome && outcome.best) || (box.bottom > 52 && box.top < window.innerHeight);
+    const answered = !isAfter() && Boolean(outcome && outcome.best);
+    const away = !answered || (box.bottom > document.querySelector('.bar').offsetHeight && box.top < window.innerHeight);
+    const appearing = $('answer-bar').hidden && answered && !away;
+    document.documentElement.classList.toggle('has-bar', answered);
+    $('mini').hidden = $('answer-bar').hidden = !answered || away;
+    if (appearing) keepClear(document.activeElement);
+  }
+
+  // Scrolls a focused control out from behind the pinned answer.
+  function keepClear(node) {
+    const bar = $('answer-bar');
+    if (bar.hidden || !bar.offsetHeight || !node || node === bar || !node.matches('input, select, button, summary, a, [tabindex]')) return;
+    const covered = node.getBoundingClientRect().bottom + 8 - bar.getBoundingClientRect().top;
+    if (covered > 0) window.scrollBy(0, covered);
+  }
+  document.addEventListener('focusin', (event) => keepClear(event.target));
+
+  // "Pump $100 · $2.42/L", for the pinned bar.
+  function barText(best) {
+    let fill = `Pump ${short(best.P)}`;
+    if (best.flat) {
+      const upTo = best.P < O.maxPump(active) - 1e-9 ? ` to ${short(best.P)}` : ' or more';
+      fill = best.flatFrom > 0.01 ? `Pump ${short(best.flatFrom)}${upTo}` : 'Pump any amount';
+    }
+    const rate = price && `${price.estimated ? 'about ' : ''}$${best.costPerLitre.toFixed(2)}/L`;
+    return `${fill} · ${rate || (best.flat ? `${percent(best.savingsRate)} off` : `pay ${money(best.final)}`)}`;
   }
 
   const RESULTS = ['table-section', 'breakdown-section', 'plan-section', 'chart-section'];
@@ -1525,7 +1567,8 @@
     $('empty').hidden = Boolean(best);
     $('answer').hidden = !best;
     if (!best) {
-      for (const id of [...RESULTS, 'mini']) $(id).hidden = true;
+      for (const id of RESULTS) $(id).hidden = true;
+      showMini();
       $('empty-title').textContent = !ready ? 'Find your best fill'
         : !outcome ? 'Check the highlighted fields'
           : `Over ${O.MAX_COMBOS} voucher combinations. Reduce the voucher quantities.`;
@@ -1534,6 +1577,7 @@
       return;
     }
     $('headline').replaceChildren(...headlineFor(best));
+    $('answer-bar').textContent = barText(best);
     $('mini').textContent = best.flat ? `Any amount, ${off(best.savingsRate)} off` : `Pump ${money(best.P)}, pay ${money(best.final)}`;
     renderFigures(best);
     renderPriceLine();
@@ -1925,8 +1969,12 @@
     if (!$('chart-section').hidden) renderChart(outcome.best);
   });
 
-  new IntersectionObserver(showMini).observe($('headline'));
-  $('mini').addEventListener('click', () => window.scrollTo({ top: 0 }));
+  new IntersectionObserver(showMini, { rootMargin: '-56px 0px 0px 0px' }).observe($('headline'));
+  const toAnswer = () => {
+    window.scrollTo({ top: 0, behavior: smooth() });
+    $('headline').focus({ preventScroll: true });
+  };
+  for (const id of ['mini', 'answer-bar']) $(id).addEventListener('click', toAnswer);
 
   setImage(null);
   $('receipt-mode').hidden = fromFile; // reading a photo needs the server

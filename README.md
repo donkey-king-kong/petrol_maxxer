@@ -31,6 +31,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 
 ## Features
 
+- On a phone, the answer stays pinned to the bottom of the screen while you edit.
 - How much the fill saves against full price, and about how much a month if you say how often you fill up.
 - **My setups**: save your discounts under a name and load them with one tap. They stay in your browser, and the price is always today's.
 - **Where to pump**: with two or more saved setups, they are ranked by cost per litre at each brand's price. Estimated prices are marked, with the price at which the ranking would change.
