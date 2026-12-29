@@ -89,7 +89,7 @@
   [aria-checked=true] > .track::after, input.switch:checked::after { transform: translateX(20px); }
 
   /* Grouped rows */
-  .block + .block, form + .block { margin-top: 28px; }
+  .block + .block, .block + form, form + .block { margin-top: 28px; }
   .block > h2 { margin: 0 16px 8px; }
   .group { background: var(--cell); border-radius: 14px; overflow: hidden; }
   .group > * + *, .rows > * + * { position: relative; }
@@ -136,6 +136,25 @@
     main.after .col-inputs { display: contents; }
     main.after #reset { order: 1; justify-self: center; margin-top: 0; }
   }
+
+  /* Saved setups */
+  main.after #setups { display: none; }
+  #setup-note:empty { display: block; margin: 0; }
+  .setup { display: flex; align-items: center; }
+  .setup > .load { flex: 1; min-width: 0; min-height: 48px; padding: 8px 4px 8px 16px; display: grid; gap: 2px; align-content: center; justify-items: start; border-radius: 0; background: none; color: var(--label); font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+  .setup > .load small { display: flex; align-items: center; gap: 4px; color: var(--label-2); font-size: .8125rem; }
+  .setup > .load .icon { width: 14px; height: 14px; color: var(--accent); stroke-width: 2.5; }
+  .setup.loaded { background: var(--soft); }
+  .setup.loaded > .load { font-weight: 600; }
+  .setup > .tool { display: grid; place-items: center; flex: none; width: 44px; padding: 0; background: none; color: var(--accent); }
+  .setup > .tool:last-child { margin-right: 6px; }
+  .name-form { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 16px; }
+  .name-form label { flex: 1 0 100%; font-size: .9375rem; }
+  .name-form input { flex: 1 0 100%; min-width: 0; height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill); }
+  .undo { padding-block: 2px; }
+  .undo span { min-width: 0; overflow-wrap: anywhere; color: var(--label-2); font-size: .9375rem; }
+  .undo button { flex: none; font-weight: 600; }
+  button.row { overflow-wrap: anywhere; }
 
   /* Vouchers */
   .voucher .head { min-height: 44px; padding-block: 0; }
@@ -289,6 +308,11 @@
   </section>
 
   <div class="col-inputs">
+  <section class="block" id="setups" aria-labelledby="setups-title" hidden>
+    <h2 id="setups-title">My setups</h2>
+    <div class="group" id="setup-list"></div>
+    <p class="foot" id="setup-note" role="status"></p>
+  </section>
   <form id="settings" autocomplete="off" novalidate>
     <section class="block">
       <h2>Petrol</h2>
@@ -524,6 +548,8 @@
     plus: 'M12 5v14M5 12h14',
     minus: 'M5 12h14',
     photo: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',
+    pencil: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
+    trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5',
   };
 
   // Decorative: the meaning is always also given in text.
@@ -688,13 +714,13 @@
   }
 
   // What is still needed before there is anything to show on the right.
-  function steps() {
+  function steps(s = settings) {
     const empty = (...values) => values.some((x) => !Number.isFinite(x));
-    const card = settings.card;
+    const card = s.card;
     const list = [];
-    if (priceState !== 'failed') list.push({ text: 'Choose your petrol brand', done: Boolean(settings.brand) });
-    list.push({ text: 'Add a kiosk, voucher or card discount', done: settings.kioskRate > 0 || settings.vouchers.length > 0 || card.enabled });
-    settings.vouchers.forEach((v, i) => {
+    if (priceState !== 'failed') list.push({ text: 'Choose your petrol brand', done: Boolean(s.brand) });
+    list.push({ text: 'Add a kiosk, voucher or card discount', done: s.kioskRate > 0 || s.vouchers.length > 0 || card.enabled });
+    s.vouchers.forEach((v, i) => {
       if (empty(v.value, v.minSpend, v.qty)) list.push({ text: `Fill in voucher ${i + 1}`, done: false });
     });
     if (card.enabled && empty(card.amount, card.minFinalSpend)) list.push({ text: 'Fill in your card discount', done: false });
@@ -711,6 +737,240 @@
       input.setAttribute('aria-invalid', String(Boolean(message)));
     }
   }
+
+  // ---- saved setups ----
+
+  const SETUPS = 'petrol_maxxer.setups';
+  const BRANDS = ['Shell', 'Caltex', 'SPC', 'Esso', 'Sinopec'];
+  let storageBlocked = false;
+
+  // Anything stored may be damaged or edited by hand, so every field is checked. No price is kept.
+  function fromStored(x) {
+    const number = (v) => (Number.isFinite(v) ? v : NaN);
+    const card = x?.card || {};
+    return {
+      brand: BRANDS.includes(x?.brand) ? x.brand : '',
+      grade: GRADE_ORDER.includes(x?.grade) ? x.grade : '95',
+      kioskRate: number(x?.kioskRate),
+      vouchers: (Array.isArray(x?.vouchers) ? x.vouchers : [])
+        .map((v) => ({ value: number(v?.value), minSpend: number(v?.minSpend), qty: number(v?.qty) })),
+      card: {
+        enabled: card.enabled === true,
+        type: card.type === 'percent' ? 'percent' : 'fixed',
+        amount: number(card.amount),
+        minFinalSpend: number(card.minFinalSpend),
+        cap: Number.isFinite(card.cap) ? card.cap : null,
+      },
+      order: x?.order === 'kiosk_first' ? 'kiosk_first' : 'vouchers_first',
+      minSpendBasis: x?.minSpendBasis === 'after_kiosk' ? 'after_kiosk' : 'gross',
+    };
+  }
+
+  function loadSetups() {
+    let raw = null;
+    try { raw = localStorage.getItem(SETUPS); } catch (error) { storageBlocked = true; }
+    let data = null;
+    try { data = JSON.parse(raw); } catch (error) { /* corrupt: start with none */ }
+    const items = [];
+    for (const item of Array.isArray(data?.items) ? data.items : []) {
+      if (typeof item?.id !== 'string' || typeof item.name !== 'string' || !item.name.trim() || !item.settings) continue;
+      if (items.some((other) => other.id === item.id)) continue;
+      items.push({ id: item.id, name: item.name, settings: fromStored(item.settings) });
+    }
+    return { loaded: items.some((i) => i.id === data?.loaded) ? data.loaded : null, items };
+  }
+
+  function saveSetups() {
+    try { localStorage.setItem(SETUPS, JSON.stringify(store)); } catch (error) { storageBlocked = true; }
+  }
+
+  let store = loadSetups();
+  let naming = null; // { id: null for a new setup, name } while a name is being typed
+  let deleted = null; // { item, index, loaded } that Undo can put back
+  let setupNote = '';
+  let setupsDrawn = '';
+
+  // What is compared to tell whether the loaded setup has been edited.
+  function fingerprint(s) {
+    const n = (x) => (Number.isFinite(x) ? +x.toFixed(9) : null);
+    return JSON.stringify([s.brand, s.grade, n(s.kioskRate) || 0, s.vouchers.map((v) => [n(v.value), n(v.minSpend), n(v.qty)]),
+      s.card.enabled && [s.card.type, n(s.card.amount), n(s.card.minFinalSpend), s.card.type === 'percent' && n(s.card.cap)],
+      s.order, s.minSpendBasis]);
+  }
+
+  const copy = (s) => fromStored(JSON.parse(JSON.stringify(s)));
+
+  // Enough is filled in, and filled in properly, to work out a best fill.
+  const complete = (s) => steps(s).every((step) => step.done)
+    && !Object.keys(O.validate({ ...s, kioskRate: s.kioskRate || 0, pricePerLitre: 1, maxLitres: 1 })).length;
+
+  // A second "My SPC setup" becomes "My SPC setup 2".
+  function freeName(wanted, id) {
+    const taken = new Set(store.items.filter((i) => i.id !== id).map((i) => i.name.toLowerCase()));
+    let name = wanted;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${wanted} ${n}`;
+    return name;
+  }
+
+  const suggestedName = () => freeName(settings.brand ? `My ${settings.brand} setup` : 'My setup');
+
+  function loadSetup(id) {
+    const item = store.items.find((i) => i.id === id);
+    if (!item) return;
+    settings = copy(item.settings);
+    store.loaded = id;
+    naming = null;
+    deleted = null;
+    setupNote = `Loaded ${item.name}.`;
+    saveSetups();
+    fillForm();
+    changed();
+    renderSetups();
+  }
+
+  // After the list is redrawn, put the keyboard back where it was working.
+  function focusSetup(selector) {
+    renderSetups();
+    ($('setup-list').querySelector(selector) || $('setup-list').querySelector('button'))?.focus();
+  }
+
+  function finishNaming(text) {
+    const wanted = text.trim();
+    const item = store.items.find((i) => i.id === naming.id);
+    if (item) {
+      item.name = freeName(wanted || item.name, item.id);
+      setupNote = wanted && item.name !== wanted ? `That name was taken, so it is now ${item.name}.` : `Renamed to ${item.name}.`;
+    } else {
+      const name = freeName(wanted || suggestedName());
+      const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      store.items.push({ id, name, settings: copy(settings) });
+      store.loaded = id;
+      setupNote = wanted && name !== wanted ? `That name was taken, so it is saved as ${name}.` : `Saved ${name}.`;
+    }
+    const id = naming.id || store.loaded;
+    naming = null;
+    deleted = null;
+    saveSetups();
+    focusSetup(`[data-load="${CSS.escape(id)}"]`);
+    renderCompare();
+  }
+
+  function nameForm() {
+    const input = el('input', { type: 'text', id: 'setup-name', maxlength: '60', enterkeyhint: 'done' });
+    input.value = naming.name;
+    input.addEventListener('input', () => { naming.name = input.value; });
+    const cancel = el('button', { type: 'button', class: 'plain' }, 'Cancel');
+    const stop = () => {
+      const id = naming.id;
+      naming = null;
+      focusSetup(id ? `[data-rename="${CSS.escape(id)}"]` : '#save-setup');
+    };
+    cancel.addEventListener('click', stop);
+    const form = el('form', { class: 'name-form', novalidate: '' },
+      el('label', { for: 'setup-name' }, naming.id ? 'New name' : 'Name this setup'), input, cancel,
+      el('button', { type: 'submit' }, naming.id ? 'Rename' : 'Save'));
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      finishNaming(input.value);
+    });
+    form.addEventListener('keydown', (event) => { if (event.key === 'Escape') stop(); });
+    return form;
+  }
+
+  function startNaming(id, name) {
+    naming = { id, name };
+    deleted = null;
+    setupNote = '';
+    renderSetups();
+    $('setup-name').focus();
+    $('setup-name').select();
+  }
+
+  function setupRow(item, edited) {
+    if (naming && naming.id === item.id) return el('div', { class: 'setup' }, nameForm());
+    const loaded = store.loaded === item.id;
+    const load = el('button', { type: 'button', class: 'load', 'data-load': item.id, 'aria-current': String(loaded) },
+      el('span', null, item.name),
+      loaded ? el('small', null, icon('check'), edited ? 'Loaded, with changes' : 'Loaded') : null);
+    load.addEventListener('click', () => {
+      loadSetup(item.id);
+      focusSetup(`[data-load="${CSS.escape(item.id)}"]`);
+    });
+    const rename = el('button', { type: 'button', class: 'tool', 'data-rename': item.id, 'aria-label': `Rename ${item.name}` }, icon('pencil'));
+    rename.addEventListener('click', () => startNaming(item.id, item.name));
+    const remove = el('button', { type: 'button', class: 'tool', 'aria-label': `Delete ${item.name}` }, icon('trash'));
+    remove.addEventListener('click', () => {
+      const index = store.items.indexOf(item);
+      deleted = { item, index, loaded };
+      store.items.splice(index, 1);
+      if (loaded) store.loaded = null;
+      naming = null;
+      setupNote = `Deleted ${item.name}.`;
+      saveSetups();
+      focusSetup('#undo-delete');
+      renderCompare();
+    });
+    return el('div', { class: loaded ? 'setup loaded' : 'setup' }, load, rename, remove);
+  }
+
+  function undoRow() {
+    const undo = el('button', { type: 'button', class: 'plain', id: 'undo-delete' }, 'Undo');
+    undo.addEventListener('click', () => {
+      const { item, index, loaded } = deleted;
+      item.name = freeName(item.name, item.id);
+      store.items.splice(index, 0, item);
+      if (loaded) store.loaded = item.id;
+      deleted = null;
+      setupNote = `Restored ${item.name}.`;
+      saveSetups();
+      focusSetup(`[data-load="${CSS.escape(item.id)}"]`);
+      renderCompare();
+    });
+    return el('div', { class: 'row undo' }, el('span', null, `Deleted ${deleted.item.name}`), undo);
+  }
+
+  function renderSetups() {
+    const current = fingerprint(settings);
+    const loaded = store.items.find((i) => i.id === store.loaded);
+    const edited = Boolean(loaded) && fingerprint(loaded.settings) !== current;
+    const ready = complete(settings);
+    const canSave = ready && !store.items.some((i) => fingerprint(i.settings) === current);
+    const note = storageBlocked && store.items.length ? 'This browser is blocking storage, so setups will be lost when you close the page.' : setupNote;
+
+    // Redraw only on a change, so a half-typed name is not interrupted.
+    const state = JSON.stringify([store.items.map((i) => [i.id, i.name]), store.loaded, edited, ready, canSave,
+      naming && naming.id, Boolean(naming), deleted && deleted.item.id, suggestedName()]);
+    $('setup-note').textContent = note;
+    $('setup-note').classList.toggle('sr-only', !/name was taken|blocking storage/.test(note));
+    if (state === setupsDrawn) return;
+    setupsDrawn = state;
+
+    const rows = store.items.map((item) => setupRow(item, edited));
+    if (deleted) rows.splice(deleted.index, 0, undoRow());
+    if (edited && ready && !naming) {
+      const update = el('button', { type: 'button', class: 'row', id: 'update-setup' }, icon('check'), `Update ${loaded.name}`);
+      update.addEventListener('click', () => {
+        loaded.settings = copy(settings);
+        setupNote = `Updated ${loaded.name}.`;
+        deleted = null;
+        saveSetups();
+        focusSetup(`[data-load="${CSS.escape(loaded.id)}"]`);
+        renderCompare();
+      });
+      rows.push(update);
+    }
+    if (naming && !naming.id) rows.push(nameForm());
+    else if (canSave && !naming) {
+      const start = el('button', { type: 'button', class: 'row', id: 'save-setup' }, icon('plus'), edited ? 'Save as a new setup' : 'Save this setup');
+      start.addEventListener('click', () => startNaming(null, suggestedName()));
+      rows.push(start);
+    }
+    $('setup-list').replaceChildren(...rows);
+    $('setups').hidden = !rows.length;
+    $('setups-title').classList.toggle('sr-only', !store.items.length && !deleted);
+  }
+
+  function renderCompare() {}
 
   // ---- results ----
 
@@ -1003,6 +1263,7 @@
     outcome = ready && !Object.keys(errors).length ? O.optimise(active) : null;
     const best = outcome && outcome.best;
     renderInsights();
+    renderSetups();
 
     $('empty').hidden = Boolean(best);
     $('answer').hidden = !best;
@@ -1379,6 +1640,11 @@
   });
   $('reset').addEventListener('click', () => {
     settings = blank();
+    // Saved setups stay; only which one is loaded is forgotten.
+    store.loaded = null;
+    naming = null;
+    deleted = null;
+    saveSetups();
     fillForm();
     $('receipt-fields').reset();
     for (const input of $('receipt-fields').querySelectorAll('input')) fit(input);

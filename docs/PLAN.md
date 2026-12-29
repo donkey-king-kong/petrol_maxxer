@@ -133,6 +133,10 @@ Shown in this order, leaving out what cannot be worked out:
 - Draw the chart as inline SVG, with the optimum marked. Its label sits in a band below the curve with no gridlines, and is hidden while another point is being read.
 - Insert user and server text with `textContent`, never `innerHTML`.
 
+## Saved setups
+
+Kept in `localStorage` under `petrol_maxxer.setups` as `{ loaded, items: [{ id, name, settings }] }`. `settings` holds brand, grade, kiosk rate, vouchers, card, order and minimum-spend basis, never the price, so a loaded setup uses today's. Every stored field is checked on load. A name that is taken gets a number. "Clear all" forgets which setup is loaded but never deletes one.
+
 ## Commit order
 
 1. `docs:` or `chore:` CLAUDE.md, `.claude/settings.json`, `.gitignore`, `.env.example`
