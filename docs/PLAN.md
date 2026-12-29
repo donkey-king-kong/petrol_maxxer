@@ -130,7 +130,7 @@ Shown in this order, leaving out what cannot be worked out:
 - A photo read fills the typed view and opens the discount row if any discount was found. A read that finds nothing leaves typed numbers alone.
 - The answer card says "You save $X compared with paying full price", with the percentage smaller.
 - "Fill-ups a month" is optional and kept under `petrol_maxxer.fills`. `monthlySavings` counts the voucher plan's visits first, then the best fill without vouchers for the rest (at the headline amount if that fill is flat). No figure when the headline is flat.
-- A line under the answer names the price used, built from the price data. The note under Petrol does not repeat it.
+- A line under the answer names the price used, built from the price data, then "Price as of 29 Dec, Numbers.sg": `fetched_at` (when it was last checked) in Singapore time, not `as_of_date`. With `stale: true` it says the price may be out of date. The comparison card shows the same date. The note under Petrol does not repeat any of it.
 - Under `file://`, Brand, Grade and the Photo view are hidden and everything else works.
 - The table compares fills for one visit. Voucher counts that need more than 45 L get one closing row that says so and links to the plan.
 - Draw the chart as inline SVG, with the optimum marked. Its label sits in a band below the curve with no gridlines, and is hidden while another point is being read.

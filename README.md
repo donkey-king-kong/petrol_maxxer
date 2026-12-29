@@ -49,7 +49,7 @@ The photo is shrunk in your browser to at most 2000px and re-saved as JPEG, whic
 
 Source: Shell and Caltex, compiled by [Numbers.sg](https://numbers.sg/prices/petrol/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-**Only Shell and Caltex are covered.** For SPC, Esso and Sinopec the cost per litre is an estimate from the average Shell and Caltex price for that grade, or the one price if only one of them sells it. A line under the answer says which price was used. The best amount to pump does not depend on the price, unless the 45 L limit is reached. These are listed pump prices before discounts, cached for 6 hours.
+**Only Shell and Caltex are covered.** For SPC, Esso and Sinopec the cost per litre is an estimate from the average Shell and Caltex price for that grade, or the one price if only one of them sells it. A line under the answer says which price was used and the day it was last checked, and warns if it may be out of date. The best amount to pump does not depend on the price, unless the 45 L limit is reached. These are listed pump prices before discounts, cached for 6 hours.
 
 ## Calculation order
 

@@ -224,6 +224,9 @@
   #monthly-saving small { display: block; color: var(--label-2); font-size: .8125rem; font-weight: 400; }
   #monthly-saving.bad { font-size: .8125rem; font-weight: 400; }
   #price-line { margin-top: 12px; }
+  .stale { color: var(--label); font-weight: 600; }
+  .stale .icon { display: inline-block; width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; color: var(--amber); }
+  #compare-fresh { margin-top: 12px; font-size: .8125rem; }
   .note { display: flex; gap: 8px; align-items: flex-start; color: var(--label-2); font-size: .9375rem; margin-top: 16px; }
   .note .icon { color: var(--amber); }
   #empty { min-height: 200px; display: grid; align-content: center; gap: 16px; }
@@ -338,6 +341,7 @@
     <p class="muted" id="compare-basis"></p>
     <ol id="compare-rows"></ol>
     <p class="note" id="compare-note" hidden></p>
+    <p class="muted" id="compare-fresh" hidden></p>
   </section>
 
   <div class="col-inputs">
@@ -562,7 +566,8 @@
   let active = null; // settings with the price and tank filled in, as used for the results
   let prices = [];
   let priceState = fromFile ? 'failed' : 'loading';
-  let stale = ''; // the day of the last check, if prices may be out of date
+  let stale = false; // the server could not refresh, so prices may be out of date
+  let checkedOn = ''; // the day prices were last checked, in Singapore
   let price = null; // { value, estimated } or null if unknown
 
   function save() {
@@ -718,13 +723,17 @@
     return found && !found.notSold ? found : null;
   }
 
+  // When we last checked. The day the price itself last changed is a different date.
+  const freshness = () => (stale ? `May be out of date: last checked ${checkedOn}, Numbers.sg.` : `Price as of ${checkedOn}, Numbers.sg.`);
+
+  // A warning mark as well as words when the price is old.
+  const freshLine = () => el('span', { class: stale ? 'stale' : 'fresh' }, stale ? icon('warning') : null, freshness());
+
   // Under the Petrol card: only what the line under the answer does not say.
   function showPrice() {
     let text = '';
     if (priceState === 'failed') text = 'Live prices are unavailable, so cost per litre is not shown. The best amount to pump is the same at any price, for fills up to 45 L.';
     else if (price && price.estimated) text = 'The best amount to pump is the same at any price, for fills up to 45 L.';
-    else if (price) text = `Price unchanged since ${day(price.since)}.`;
-    if (price && stale) text += ` Last checked ${stale}.`;
     $('price-note').textContent = text;
   }
 
@@ -739,7 +748,7 @@
       const averaged = price.from.includes(' and ');
       text = `Estimated from the ${averaged ? 'average ' : ''}${price.from} ${grade} price, ${amount}. There is no live ${settings.brand} price.`;
     }
-    $('price-line').textContent = text;
+    $('price-line').replaceChildren(text, ' ', freshLine());
   }
 
   // What is still needed before there is anything to show on the right.
@@ -1067,6 +1076,8 @@
       ? `Your saved setups at ${GRADES[settings.grade]}, cheapest first.`
       : 'Prices are unavailable, so these are ranked by the percentage you save.';
     $('compare-rows').replaceChildren(...result.rows.map((row, i) => compareRow(row, result, digits, i === 0)));
+    $('compare-fresh').hidden = !result.byPrice;
+    if (result.byPrice) $('compare-fresh').replaceChildren(freshLine());
     $('compare-note').hidden = !result.breakEven;
     $('compare-note').replaceChildren(...(result.breakEven ? [icon('warning'), el('span', null, breakEvenText(result.breakEven))] : []));
   }
@@ -1454,8 +1465,8 @@
 
   // ---- prices ----
 
-  const day = (iso) => new Date(iso.length === 10 ? iso + 'T00:00:00' : iso)
-    .toLocaleDateString('en-SG', { day: 'numeric', month: 'short', year: 'numeric' });
+  const day = (iso) => new Date(iso)
+    .toLocaleDateString('en-SG', { day: 'numeric', month: 'short', timeZone: 'Asia/Singapore' });
 
   async function loadPrices() {
     if (fromFile) return;
@@ -1463,7 +1474,8 @@
       const data = await api('/api/prices');
       prices = data.prices;
       priceState = 'ready';
-      if (data.stale) stale = day(data.fetched_at);
+      stale = Boolean(data.stale);
+      checkedOn = day(data.fetched_at);
       showGrades();
     } catch (error) {
       priceState = 'failed';
