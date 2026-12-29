@@ -30,7 +30,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 ## Features
 
 - Best pump amount for every voucher combination, with a breakdown, a cost-per-litre chart and dead zone warnings.
-- A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It repeats the best single fill, assumes the card discount works on every visit, and is not guaranteed to be the best overall.
+- A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It finds the split with the lowest cost per litre overall, and assumes the card discount works on every visit.
 - Pick a brand and grade, and today's pump price is looked up for you.
 - Results appear once a brand and at least one discount are filled in. Fills are limited to 45 L, and the answer says how much room it needs in the tank.
 - Check a receipt: cost per litre paid, whether the fill was optimal, discounts missed, which calculation order it used and any line that does not add up. Upload a photo and correct what was read, or type in three numbers: pump amount, amount paid and litres. The discounts on the receipt are optional and add the line and order checks.

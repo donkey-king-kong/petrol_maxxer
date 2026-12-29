@@ -211,9 +211,10 @@
   .receipt i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
   .part-1 { background: var(--accent); } .part-2 { background: var(--part-2); } .part-3 { background: var(--part-3); } .part-4 { background: var(--part-4); }
 
-  #plan ol { margin: 0 0 8px; padding-left: 24px; }
-  #plan li { margin-bottom: 8px; }
-  #plan li::marker { color: var(--label-2); }
+  #repeat { margin-top: 4px; }
+  #plan ol { list-style: none; margin: 0 0 12px; padding: 0; }
+  #plan li { padding: 8px 0; border-bottom: .5px solid var(--separator); }
+  #plan li strong { display: block; font-size: .9375rem; font-weight: 600; }
   #plan-section .muted { margin-top: 8px; }
 
   .chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 16px; }
@@ -256,6 +257,7 @@
     </div>
     <div id="answer" hidden>
       <p id="headline"></p>
+      <p id="repeat" class="muted" hidden></p>
       <dl id="figures"></dl>
       <p id="price-line" class="muted"></p>
       <p id="dead-zone" class="note" hidden></p>
@@ -394,16 +396,16 @@
     <div id="dead-zones" class="note" hidden></div>
   </section>
 
+  <section class="panel" id="plan-section" hidden>
+    <h2 id="plan-title"></h2>
+    <div id="plan"></div>
+    <p class="muted" id="plan-note"></p>
+  </section>
+
   <section class="panel" id="breakdown-section" hidden>
     <h2 id="receipt-title"></h2>
     <div class="split-bar" id="split-bar" aria-hidden="true"></div>
     <div id="breakdown" class="receipt"></div>
-  </section>
-
-  <section class="panel" id="plan-section" hidden>
-    <h2>Plan all my vouchers</h2>
-    <div id="plan"></div>
-    <p class="muted">Assumes up to 45 L a visit and that the card discount works every time. It repeats the best single fill, which may not be the best plan overall.</p>
   </section>
 
   <section class="panel" id="chart-section" hidden>
@@ -435,6 +437,7 @@
 
   const $ = (id) => document.getElementById(id);
   const money = (x) => '$' + x.toFixed(2);
+  const short = (x) => money(x).replace(/\.00$/, ''); // for sentences
   const percent = (rate) => +(rate * 100).toFixed(4) + '%';
   const off = (rate) => (rate * 100).toFixed(2) + '%';
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -688,6 +691,8 @@
     return parts.join(' + ') || 'None';
   }
 
+  const totalHeld = () => active.vouchers.reduce((sum, v) => sum + v.qty, 0);
+
   function headlineFor(best) {
     if (best.flat) {
       const upTo = best.P < O.maxPump(active) - 1e-9 ? ` to ${money(best.P)}` : '';
@@ -695,8 +700,10 @@
         best.flatFrom > 0.01 ? `from ${money(best.flatFrom)}${upTo}, the rate is the same` : 'You save the same rate however much you pump'];
     }
     const kinds = active.vouchers.length > 1 && best.vouchersUsed ? ` (${comboLabel(best.combo)})` : '';
+    const held = totalHeld();
+    const used = best.vouchersUsed < held ? `${best.vouchersUsed} of your ${plural(held, 'voucher')}` : plural(held, 'voucher');
     return [el('span', { class: 'lead' }, 'Pump ', el('b', null, money(best.P)), ' '),
-      best.vouchersUsed ? `using ${plural(best.vouchersUsed, 'voucher')}${kinds}` : 'using no vouchers'];
+      best.vouchersUsed ? `using ${used}${kinds}` : 'using no vouchers'];
   }
 
   function renderFigures(best) {
@@ -716,7 +723,8 @@
       part ? el('i', { class: `part-${part}` }) : null, el('span', null, label), el('span', null, value));
     const coupons = r.voucherTotal > 0 && line(`Vouchers (${comboLabel(r.combo)})`, '−' + money(r.voucherTotal), 2);
     const kiosk = r.kioskDiscount > 0 && line(`Kiosk discount (${percent(active.kioskRate)})`, '−' + money(r.kioskDiscount), 3);
-    $('receipt-title').textContent = `How ${money(r.gross)} becomes ${money(r.final)}`;
+    const many = !$('plan-section').hidden; // the plan covers more than this fill
+    $('receipt-title').textContent = `${many ? 'One visit: how' : 'How'} ${money(r.gross)} becomes ${money(r.final)}`;
     $('breakdown').replaceChildren(...[
       line('Pump amount', money(r.gross)),
       ...(active.order === 'kiosk_first' ? [kiosk, coupons] : [coupons, kiosk]),
@@ -747,6 +755,11 @@
     }));
   }
 
+  const same = (a, b) => a.P === b.P && comboLabel(a.combo) === comboLabel(b.combo);
+  // A single visit that is also the headline answer needs no plan.
+  const usesAll = (plan) => plan.unused.every((q) => q === 0)
+    && (plan.visits.length > 1 || (plan.visits.length === 1 && !same(plan.visits[0], outcome.best)));
+
   // Vouchers that need a bigger fill than one visit allows, so their missing rows are explained.
   function renderTooBig(plan) {
     const held = active.vouchers.map((v, i) => i).filter((i) => active.vouchers[i].qty > 0);
@@ -757,17 +770,16 @@
     if (all <= O.maxPump(active) + 1e-9) return false;
 
     let label = 'Other combinations';
-    let reason = `Need more than ${TANK} L, the limit for one visit.`;
+    let reason = `These need more petrol than a ${TANK} L tank can take in one visit.`;
     if (held.length === 1) {
       const { value, minSpend, qty } = active.vouchers[held[0]];
       const first = Math.max(...outcome.results.map((r) => r.combo[held[0]])) + 1;
-      const least = needed(first * minSpend);
-      label = `${first === qty ? qty : `${first} to ${qty}`}\u00a0×\u00a0${money(value)}`;
-      reason = `${first === qty ? 'Needs' : 'Need at least'} ${money(least)}${price ? `, about ${(least / price.value).toFixed(1)} L` : ''}. The limit for one visit is ${TANK} L.`;
+      const only = first === qty;
+      label = `${only ? qty : `${first} ${qty - first > 1 ? 'to' : 'or'} ${qty}`}\u00a0×\u00a0${money(value)}`;
+      reason = `Using ${first}${only ? '' : ' or more'}${first > 1 ? ' at once' : ''} means pumping ${only ? '' : 'at least '}${short(needed(first * minSpend))}, too much for a ${TANK} L tank.`;
     }
-    const planned = !plan.tooMany && plan.visits.length > 1 && plan.unused.every((q) => q === 0);
     $('too-big').append(el('tr', null, el('td', { colspan: $('table').tHead.rows[0].cells.length }, el('strong', null, label), reason,
-      planned ? ' ' : null, planned ? el('a', { href: '#plan-section' }, `Use them all over ${plan.visits.length} visits`) : null)));
+      usesAll(plan) ? ' ' : null, usesAll(plan) ? el('a', { href: '#plan-section' }, `See how to use all ${totalHeld()}`) : null)));
     return true;
   }
 
@@ -784,7 +796,8 @@
     for (const r of outcome.results) {
       const range = O.deadZoneRange(r.combo, active);
       const what = active.vouchers.length > 1 ? comboLabel(r.combo) : plural(r.vouchersUsed, 'voucher');
-      if (range) messages.push(`With ${what}, pumping ${money(range.from)} to ${money(range.to)} misses the card discount.`);
+      if (range && range.to < O.maxPump(active) - 1e-9) messages.push(`With ${what}, pump at least ${short(range.to + 0.01)} to also get your card discount.`);
+      else if (range) messages.push(`With ${what}, one visit cannot reach your card's minimum bill.`);
       if (messages.length >= 3) break;
     }
     $('dead-zones').replaceChildren(icon('warning'), el('div', null, ...messages.map((m) => el('div', null, m))));
@@ -895,23 +908,45 @@
     });
   }
 
-  function renderPlan() {
+  function renderPlan(best) {
     const plan = O.planVouchers(active);
+    const { visits } = plan;
     const tooBig = renderTooBig(plan);
-    $('table-section').hidden = outcome.results.length < 2 && !tooBig; // one option is nothing to compare
-    const unused = !plan.tooMany && plan.unused.some((q) => q > 0);
-    // A single visit that uses everything only repeats the answer.
-    $('plan-section').hidden = plan.tooMany || !(plan.visits.length > 1 || unused);
-    const nodes = [];
-    if (plan.visits.length) {
-      nodes.push(el('ol', null, ...plan.visits.map((v) =>
-        el('li', null, `Pump ${money(v.P)} with ${comboLabel(v.combo)}, pay ${money(v.final)} (save ${money(v.gross - v.final)})`))));
-      nodes.push(el('p', null, `${plural(plan.visits.length, 'visit')}, total saved ${money(plan.totalSaved)}.`));
-    } else {
-      nodes.push(el('p', null, 'No visit uses a voucher profitably.'));
+    const unused = plan.unused.some((q) => q > 0);
+    const compared = outcome.results.length > 1; // one option is nothing to compare
+    $('table-section').hidden = !compared && !tooBig;
+    $('plan-section').hidden = plan.tooMany || !compared || !(usesAll(plan) || unused);
+
+    $('repeat').hidden = !usesAll(plan);
+    if (usesAll(plan)) {
+      $('repeat').replaceChildren(...(visits.every((v) => same(v, best))
+        ? [`Do this on ${visits.length} visits to use all ${totalHeld()} vouchers.`]
+        : [el('a', { href: '#plan-section' }, `See how to use all ${totalHeld()} vouchers ${visits.length > 1 ? `over ${visits.length} visits` : 'in one visit'}`)]));
     }
-    if (unused) nodes.push(el('p', null, `Not used: ${comboLabel(plan.unused)}.`));
+
+    const groups = [];
+    visits.forEach((v, i) => {
+      const last = groups[groups.length - 1];
+      if (last && same(last.visit, v)) last.to = i + 1;
+      else groups.push({ visit: v, from: i + 1, to: i + 1 });
+    });
+    const nodes = [];
+    if (visits.length) {
+      nodes.push(el('ol', null, ...groups.map(({ visit, from, to }) => el('li', null,
+        el('strong', null, from === to ? `Visit ${from}` : `Visits ${from} ${to - from > 1 ? 'to' : 'and'} ${to}`),
+        `Pump ${money(visit.P)} with ${active.vouchers.length > 1 ? comboLabel(visit.combo) : plural(visit.vouchersUsed, 'voucher')}, pay ${money(visit.final)}${from === to ? '' : ' each time'}`))));
+      const pumped = visits.reduce((sum, v) => sum + v.gross, 0);
+      nodes.push(el('p', null, `In total, you pump ${money(pumped)}, pay ${money(pumped - plan.totalSaved)} and save ${money(plan.totalSaved)}.`));
+    } else {
+      nodes.push(el('p', null, 'Using your vouchers would not lower your cost per litre.'));
+    }
+    if (unused && visits.length) nodes.push(el('p', null, `Not used: ${comboLabel(plan.unused)}.`));
     $('plan').replaceChildren(...nodes);
+    $('plan-title').textContent = unused ? 'How to use your vouchers' : `How to use all ${totalHeld()} vouchers`;
+    $('plan-note').hidden = !visits.length;
+    $('plan-note').textContent = (plan.exact ? `This is the cheapest way per litre to use ${unused ? 'these vouchers' : 'them all'}.`
+      : 'With this many vouchers, there may be a slightly cheaper way.')
+      + (active.card.enabled ? ' It assumes your card discount works on every visit.' : '');
   }
 
   // The answer stays in view in the toolbar while the headline is scrolled away.
@@ -960,10 +995,10 @@
     $('chart-title').textContent = `${price && price.estimated ? 'Estimated cost' : 'Cost'} per litre by pump amount`;
     $('breakdown-section').hidden = best.flat;
     $('chart-section').hidden = best.flat || !price;
+    renderPlan(best);
     renderChosen();
     renderTable();
     if (!$('chart-section').hidden) renderChart(best);
-    renderPlan();
     showMini();
   }
 

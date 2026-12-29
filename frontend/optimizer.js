@@ -193,8 +193,8 @@
     return { tooMany: false, best, results, mismatch };
   }
 
-  // Greedy: repeat the best single fill until it no longer uses a voucher.
-  function planVouchers(s) {
+  // Repeat the best single fill until it no longer uses a voucher. Decides which vouchers are worth using.
+  function greedyPlan(s) {
     let left = s.vouchers.map((v) => v.qty);
     const visits = [];
     while (left.some((q) => q > 0)) {
@@ -206,6 +206,78 @@
     }
     const totalSaved = visits.reduce((sum, v) => sum + v.gross - v.final, 0);
     return { tooMany: false, visits, unused: left, totalSaved };
+  }
+
+  // Beyond this many steps the exact search would freeze the page.
+  const MAX_PLAN_STEPS = 3e6;
+
+  // The lowest average cost per litre over every way of splitting these vouchers into visits.
+  // For a target rate, each split scores saved - rate * gross. The best split gives a higher
+  // rate, and repeating until it stops rising gives the exact optimum (Dinkelbach's method).
+  function bestSplit(s, rate) {
+    const qty = s.vouchers.map((v) => v.qty);
+    const combos = (feasibleCombos(s) || []).filter((c) => vouchersUsed(c));
+    const size = [];
+    let states = 1;
+    qty.forEach((q, i) => { size[i] = states; states *= q + 1; });
+    if (!combos.length || states * combos.length > MAX_PLAN_STEPS) return null;
+    const top = maxCents(s);
+    const index = (combo) => combo.reduce((sum, n, i) => sum + n * size[i], 0);
+    const shapes = combos
+      .map((combo) => ({ combo, V: voucherTotal(combo, s), minSpend: requiredSpend(combo, s), jump: index(combo) }))
+      .sort((a, b) => vouchersUsed(b.combo) - vouchersUsed(a.combo)); // on a tie, fewer visits
+    let found = null;
+
+    for (let round = 0; round < 50; round++) {
+      for (const shape of shapes) {
+        shape.score = -Infinity;
+        for (let cents = 1; cents <= top; cents++) {
+          const P = cents / 100;
+          const r = evaluate(P, shape.V, shape.minSpend, s);
+          if (!r.eligible) continue;
+          const score = P - r.final - rate * P;
+          if (score > shape.score + EPS) {
+            shape.score = score;
+            shape.cents = cents;
+          }
+        }
+      }
+      const score = new Float64Array(states).fill(-Infinity);
+      const choice = new Array(states);
+      score[0] = 0;
+      for (let state = 1; state < states; state++) {
+        for (const shape of shapes) {
+          if (shape.score === -Infinity) continue;
+          if (!shape.combo.every((n, i) => n <= Math.floor(state / size[i]) % (qty[i] + 1))) continue;
+          const total = score[state - shape.jump] + shape.score;
+          if (total > score[state] + EPS) {
+            score[state] = total;
+            choice[state] = shape;
+          }
+        }
+      }
+      if (!(score[states - 1] > EPS)) break; // nothing beats the current rate
+      const visits = [];
+      for (let state = states - 1; state > 0; state -= choice[state].jump) {
+        visits.push(describe(choice[state].cents, choice[state].cents, choice[state].combo, s));
+      }
+      found = visits;
+      rate = averageRate(visits);
+    }
+    return { visits: found };
+  }
+
+  const averageRate = (visits) => 1 - visits.reduce((sum, v) => sum + v.final, 0) / visits.reduce((sum, v) => sum + v.gross, 0);
+
+  // The cheapest way per litre to use the vouchers. `exact` is false if there were too many to be sure.
+  function planVouchers(s) {
+    const plan = greedyPlan(s);
+    if (!plan.visits.length) return { ...plan, exact: !plan.tooMany };
+    const used = s.vouchers.map((v, i) => ({ ...v, qty: v.qty - plan.unused[i] }));
+    const split = bestSplit({ ...s, vouchers: used }, averageRate(plan.visits));
+    const visits = ((split && split.visits) || plan.visits).slice().sort((a, b) => b.savingsRate - a.savingsRate);
+    const totalSaved = visits.reduce((sum, v) => sum + v.gross - v.final, 0);
+    return { ...plan, visits, totalSaved, exact: Boolean(split) };
   }
 
   // Best $/L across all combinations at each pump amount, for the chart.

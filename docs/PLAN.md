@@ -62,7 +62,7 @@ The UI starts blank and has no price or tank field, because users do not know th
 
 **Performance.** Skip combinations whose minimum spend cannot be met at `P_max`. Debounce input. If there are more than 2,000 combinations, show a message instead of freezing the page.
 
-**Voucher plan.** Repeat the best single fill, removing used vouchers. Stop when none remain, when the best fill uses no voucher, or when nothing is feasible. List any unused vouchers. State in the UI that it assumes the card discount can be used on every visit, and that a greedy plan is not guaranteed to be the overall best.
+**Voucher plan.** First repeat the best single fill, removing used vouchers, until none remain, the best fill uses no voucher, or nothing is feasible. This decides which vouchers are worth using; list the rest as unused. Then find the split of those vouchers into visits with the lowest average cost per litre (`bestSplit`, exact to the cent). If there are too many combinations to search, keep the first plan, return `exact: false` and say in the UI that there may be a cheaper way. State that it assumes the card discount can be used on every visit.
 
 Validate inputs (p > 0, 0 <= k < 1, non-negative amounts, whole-number quantities) and show errors beside the field.
 

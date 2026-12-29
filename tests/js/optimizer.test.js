@@ -93,6 +93,48 @@ test('spec 4: greedy plan is 2 visits of $54 saving $14', () => {
   near(oneFill.gross - oneFill.final, 11);
 });
 
+test('plan beats repeating the best single fill when that is not the best split', () => {
+  // Repeating the best fill gives 1 x $12 at $30, twice, then the $4 voucher alone at $59.56.
+  const plan = O.planVouchers(settings({
+    kioskRate: 0.1, vouchers: [{ value: 4, minSpend: 40, qty: 1 }, { value: 12, minSpend: 30, qty: 2 }],
+  }));
+  assert.equal(plan.exact, true);
+  assert.deepEqual(plan.visits.map((v) => [v.P, v.combo]), [[100, [1, 2]]]);
+});
+
+test('plan is never beaten by any other split', () => {
+  const rand = (n) => Math.floor(Math.random() * n);
+  for (let i = 0; i < 25; i++) {
+    const s = settings({
+      kioskRate: rand(25) / 100, maxLitres: 30,
+      vouchers: [{ value: 3 + rand(6), minSpend: 30 + 10 * rand(3), qty: 1 + rand(3) },
+        { value: 3 + rand(9), minSpend: 30 + 10 * rand(5), qty: 1 + rand(2) }],
+      card: i % 2 ? {} : { type: 'percent', amount: 0.05, minFinalSpend: 50, cap: 4 },
+    });
+    const plan = O.planVouchers(s);
+    if (!plan.visits.length) continue;
+    const goal = s.vouchers.map((v, j) => v.qty - plan.unused[j]);
+    for (let j = 0; j < goal.length; j++) assert.equal(plan.visits.reduce((n, v) => n + v.combo[j], 0), goal[j]);
+    const rate = plan.totalSaved / plan.visits.reduce((sum, v) => sum + v.gross, 0);
+    for (let k = 0; k < 400; k++) { // random splits at random eligible amounts
+      let left = goal.slice();
+      let gross = 0;
+      let paid = 0;
+      while (left.some((q) => q > 0)) {
+        const combo = left.map((q) => rand(q + 1));
+        if (!combo.some((n) => n > 0)) continue;
+        const need = combo.reduce((sum, n, j) => sum + n * s.vouchers[j].minSpend, 0);
+        if (need > O.maxPump(s)) continue;
+        const P = Math.min(O.maxPump(s), need + (rand(2) ? 0 : rand(4000) / 100));
+        gross += P;
+        paid += O.computeFill(P, combo, s).final;
+        left = left.map((q, j) => q - combo[j]);
+      }
+      assert.ok(1 - paid / gross <= rate + 1e-9, JSON.stringify(s));
+    }
+  }
+});
+
 test('plan lists vouchers it cannot use', () => {
   const plan = O.planVouchers(settings({ vouchers: [{ value: 4, minSpend: 500, qty: 3 }] }));
   assert.equal(plan.visits.length, 0);
