@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from backend.config import ROOT, load_config
 from backend.deepseek import DeepSeekClient, DeepSeekError, NotConfigured
-from backend.prices import PriceError, get_prices
+from backend.prices import PriceError, get_prices, seconds_left_today
 from backend.receipt import Extracted, ImageError, read_receipt
 
 app = FastAPI(title="petrol_maxxer")
@@ -50,7 +50,7 @@ def api_prices(response: Response):
     data = get_prices()
     if not data["stale"]:
         # For Vercel's CDN: its functions cannot write the cache file. Browsers still ask every time.
-        response.headers["Cache-Control"] = "public, max-age=0, s-maxage=21600"
+        response.headers["Cache-Control"] = f"public, max-age=0, s-maxage={seconds_left_today()}"
     return data
 
 

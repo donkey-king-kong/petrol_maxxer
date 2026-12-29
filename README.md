@@ -32,7 +32,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 ## Features
 
 - On a phone, the answer stays pinned to the bottom of the screen while you edit.
-- How much the fill saves against full price, and about how much a month if you say how often you fill up.
+- How much the fill saves against full price.
 - **My setups**: save your discounts under a name and load them with one tap. They stay in your browser, and the price is always today's.
 - **Where to pump**: with two or more saved setups, they are ranked by cost per litre at each brand's price. Estimated prices are marked, with the price at which the ranking would change.
 - Two tabs: **Before pumping** to find the cheapest fill, and **After pumping** (`#after`) to check a receipt.
@@ -50,7 +50,7 @@ The photo is shrunk in your browser to at most 2000px and re-saved as JPEG, whic
 
 Source: Shell and Caltex, compiled by [Numbers.sg](https://numbers.sg/prices/petrol/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-**Only Shell and Caltex are covered.** For SPC, Esso and Sinopec the cost per litre is an estimate from the average Shell and Caltex price for that grade, or the one price if only one of them sells it. A line under the answer says which price was used and the day it was last checked, and warns if it may be out of date. The best amount to pump does not depend on the price, unless the 45 L limit is reached. These are listed pump prices before discounts, cached for 6 hours.
+**Only Shell and Caltex are covered.** For SPC, Esso and Sinopec the cost per litre is an estimate from the average Shell and Caltex price for that grade, or the one price if only one of them sells it. A line under the answer shows the price used, with "about" if it is an estimate, and the day it was last updated, and warns if it may be out of date. The best amount to pump does not depend on the price, unless the 45 L limit is reached. These are listed pump prices before discounts. One request a day fetches every brand and grade.
 
 ## Calculation order
 

@@ -1,4 +1,6 @@
-"""Latest Shell and Caltex pump prices from the Numbers.sg CSV, cached for 6 hours.
+"""Latest Shell and Caltex pump prices from the Numbers.sg CSV, fetched once per Singapore day.
+
+One request brings every brand and grade.
 """
 
 import json
@@ -17,7 +19,7 @@ SOURCE_URL = "https://numbers.sg/prices/petrol/"
 USER_AGENT = "petrol-maxxer/1.0"
 HEADER = "date,brand,grade,sgd_per_litre,how_read"
 MIN_PRICE, MAX_PRICE = 1.50, 5.00
-CACHE_FOR = timedelta(hours=6)
+SINGAPORE = timezone(timedelta(hours=8))
 CACHE_FILE = Path(__file__).resolve().parent / ".cache" / "prices.json"
 
 class PriceRow(BaseModel):
@@ -83,6 +85,17 @@ def read_cache(path: Path) -> dict | None:
         return None
 
 
+def same_day(a: datetime, b: datetime) -> bool:
+    return a.astimezone(SINGAPORE).date() == b.astimezone(SINGAPORE).date()
+
+
+def seconds_left_today(now: datetime | None = None) -> int:
+    """Until midnight in Singapore, when prices are next fetched."""
+    local = (now or datetime.now(timezone.utc)).astimezone(SINGAPORE)
+    midnight = local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    return max(1, int((midnight - local).total_seconds()))
+
+
 def get_prices(
     fetch=fetch_csv,
     cache_file: Path = CACHE_FILE,
@@ -90,7 +103,7 @@ def get_prices(
 ) -> dict:
     now = now or datetime.now(timezone.utc)
     cached = read_cache(cache_file)
-    if cached and now - datetime.fromisoformat(cached["fetched_at"]) < CACHE_FOR:
+    if cached and same_day(datetime.fromisoformat(cached["fetched_at"]), now):
         return {**cached, "stale": False}
 
     try:

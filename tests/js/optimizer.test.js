@@ -199,24 +199,6 @@ test('mixed vouchers that tie are planned in the fewest visits', () => {
   assert.ok(plan.visits.some((v) => v.P === best.P && v.combo.join() === best.combo.join()));
 });
 
-test('a month of fill-ups uses the vouchers first, then the best fill without them', () => {
-  const s = settings({ vouchers: [{ value: 4, minSpend: 50, qty: 4 }] });
-  const month = O.monthlySavings(s, 3);
-  assert.equal(month.voucherVisits, 2);
-  near(month.total, 32.16 + 32.16 + (64.94 - 47.0038));
-  assert.equal(Math.round(month.total), 82);
-  near(O.monthlySavings(s, 1).total, 32.16);
-});
-
-test('a flat fill without vouchers is assumed to be the headline amount', () => {
-  const s = settings({ vouchers: [{ value: 4, minSpend: 50, qty: 2 }], card: { enabled: false } });
-  near(O.monthlySavings(s, 3).total, 29.16 + 2 * 23);
-});
-
-test('there is no monthly figure when the headline is flat', () => {
-  assert.equal(O.monthlySavings(settings({ vouchers: [], card: { enabled: false } }), 4), null);
-});
-
 test('uncapped percent card with no vouchers is flat from the card minimum', () => {
   const s = settings({ vouchers: [], card: { type: 'percent', amount: 0.05 } });
   const { best } = O.optimise(s);

@@ -9,7 +9,7 @@ from backend import prices
 from backend.main import app
 
 CSV = (Path(__file__).parent.parent / "fixtures" / "numbers-sg-petrol.csv").read_text(encoding="utf-8")
-NOW = datetime(2026, 12, 28, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 28, 1, tzinfo=timezone.utc)  # 9 am in Singapore
 OTHER_LAYOUT = "brand | grade | price\nShell | 95 | 3.56\nCaltex | 98 | 4.30\nShell | 98 | 9.99\n"
 
 
@@ -53,22 +53,32 @@ def test_csv_rejects_out_of_range_prices_and_bad_rows():
     assert found(prices.parse_csv(text)) == {("Caltex", "98"): (4.2, "2026-12-02")}
 
 
-def test_fetches_then_caches_for_six_hours(tmp_path):
+def test_fetches_once_per_singapore_day(tmp_path):
     cache = tmp_path / "prices.json"
     first = prices.get_prices(fetch=lambda: CSV, cache_file=cache, now=NOW)
     assert first["stale"] is False
     assert first["source_url"] == "https://numbers.sg/prices/petrol/"
     assert set(first) == {"prices", "source", "source_url", "fetched_at", "stale"}
 
-    later = prices.get_prices(fetch=offline, cache_file=cache, now=NOW + timedelta(hours=5))
-    assert later == first
+    late = NOW + timedelta(hours=14, minutes=59)  # 11:59 pm
+    assert prices.get_prices(fetch=offline, cache_file=cache, now=late) == first
+
+    midnight = NOW + timedelta(hours=15)
+    fresh = prices.get_prices(fetch=lambda: CSV, cache_file=cache, now=midnight)
+    assert fresh["fetched_at"] == midnight.isoformat()
+
+
+def test_cdn_copy_expires_at_midnight_in_singapore():
+    assert prices.seconds_left_today(NOW) == 15 * 3600
+    assert prices.seconds_left_today(NOW + timedelta(hours=14, minutes=59)) == 60
+    assert prices.seconds_left_today(NOW + timedelta(hours=15)) == 24 * 3600
 
 
 def test_failed_refresh_returns_the_old_cache_as_stale(tmp_path):
     cache = tmp_path / "prices.json"
     first = prices.get_prices(fetch=lambda: CSV, cache_file=cache, now=NOW)
     for fetch in [offline, lambda: OTHER_LAYOUT, lambda: prices.HEADER]:
-        again = prices.get_prices(fetch=fetch, cache_file=cache, now=NOW + timedelta(hours=7))
+        again = prices.get_prices(fetch=fetch, cache_file=cache, now=NOW + timedelta(days=1))
         assert again == {**first, "stale": True}
 
 

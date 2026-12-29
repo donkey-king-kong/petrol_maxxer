@@ -231,12 +231,6 @@
   #savings strong { font-weight: 700; }
   #savings small { display: inline-block; color: var(--label-2); font-size: .875rem; }
   #figures:empty { display: none; }
-  #monthly { margin-top: 16px; }
-  .monthly-row { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: .9375rem; cursor: text; }
-  .monthly-row .value { height: 44px; }
-  #monthly-saving { font-weight: 600; }
-  #monthly-saving small { display: block; color: var(--label-2); font-size: .8125rem; font-weight: 400; }
-  #monthly-saving.bad { font-size: .8125rem; font-weight: 400; }
   #price-line { margin-top: 12px; }
   .stale { color: var(--label); font-weight: 600; }
   .stale .icon { display: inline-block; width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; color: var(--amber); }
@@ -299,7 +293,7 @@
   .chart .optimum { fill: var(--accent); stroke: var(--cell); stroke-width: 3; }
   .chart .cursor-dot { fill: var(--label); stroke: var(--cell); stroke-width: 2; }
   .chart .cursor-line { stroke: var(--off); }
-  .chart .optimum-label { fill: var(--label); font-weight: 600; }
+  .chart .optimum-label { fill: var(--label); font-weight: 600; stroke: var(--cell); stroke-width: 6; stroke-linejoin: round; paint-order: stroke; }
   .chart .drop-label { fill: var(--label); }
   .chart .leader { fill: none; stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 2 3; }
   .chart .marker { fill: var(--cell); stroke: var(--label-2); }
@@ -353,10 +347,6 @@
       <p id="repeat" class="muted" hidden></p>
       <p id="savings"></p>
       <dl id="figures"></dl>
-      <div id="monthly">
-        <label class="monthly-row">Fill-ups a month<span class="value"><input type="number" id="fills" min="1" max="60" step="1" inputmode="numeric" placeholder="Optional"></span></label>
-        <p id="monthly-saving"></p>
-      </div>
       <p id="price-line" class="muted"></p>
       <p id="dead-zone" class="note" hidden></p>
     </div>
@@ -751,7 +741,7 @@
   }
 
   // When we last checked. The day the price itself last changed is a different date.
-  const freshness = () => (stale ? `May be out of date: last checked ${checkedOn}, Numbers.sg.` : `Price as of ${checkedOn}, Numbers.sg.`);
+  const freshness = () => (stale ? `May be out of date. Last updated ${checkedOn}.` : `Last updated ${checkedOn}.`);
 
   // A warning mark as well as words when the price is old.
   const freshLine = () => el('span', { class: stale ? 'stale' : 'fresh' }, stale ? icon('warning') : null, freshness());
@@ -768,14 +758,8 @@
   function renderPriceLine() {
     $('price-line').hidden = !price;
     if (!price) return;
-    const grade = GRADES[settings.grade];
-    const amount = `$${price.value.toFixed(2)}/L`;
-    let text = `Based on ${settings.brand} ${grade} at ${amount} before discounts.`;
-    if (price.estimated) {
-      const averaged = price.from.includes(' and ');
-      text = `Estimated from the ${averaged ? 'average ' : ''}${price.from} ${grade} price, ${amount}. There is no live ${settings.brand} price.`;
-    }
-    $('price-line').replaceChildren(text, ' ', freshLine());
+    const about = price.estimated ? 'about ' : '';
+    $('price-line').replaceChildren(`${settings.brand} ${GRADES[settings.grade]}: ${about}$${price.value.toFixed(2)}/L before discounts.`, ' ', freshLine());
   }
 
   // What is still needed before there is anything to show on the right.
@@ -1140,37 +1124,6 @@
         el('small', null, `${off(best.savingsRate)} off`)]));
   }
 
-  // ---- fill-ups a month ----
-
-  const FILLS = 'petrol_maxxer.fills';
-  let month = { plan: null, best: null }; // the last results, so typing here does not redo them
-
-  function renderMonthly() {
-    const { plan, best } = month;
-    $('monthly').hidden = !best || best.flat;
-    if ($('monthly').hidden) return;
-    const text = $('fills').value.trim();
-    const fills = Number(text);
-    const good = Number.isInteger(fills) && fills >= 1 && fills <= 60;
-    const bad = text !== '' && !good;
-    $('fills').setAttribute('aria-invalid', String(bad));
-    $('monthly-saving').className = bad ? 'bad' : '';
-    if (bad) return $('monthly-saving').replaceChildren('Enter a whole number from 1 to 60.');
-    if (!good) return $('monthly-saving').replaceChildren();
-    const { total } = O.monthlySavings(active, fills, best, plan);
-    const amount = total >= 1 ? `$${Math.round(total)}` : money(total);
-    $('monthly-saving').replaceChildren(`About ${amount} saved in a month`,
-      active.card.enabled ? el('small', null, 'Assumes your card discount works every time.') : '');
-  }
-
-  try { $('fills').value = localStorage.getItem(FILLS) || ''; } catch (error) { /* storage blocked */ }
-  fit($('fills'));
-  $('fills').addEventListener('input', () => {
-    try { localStorage.setItem(FILLS, $('fills').value); } catch (error) { /* ignore */ }
-    fit($('fills'));
-    renderMonthly();
-  });
-
   function renderFigures(best) {
     const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
     const rate = price && figure(price.estimated ? 'Per litre, estimated' : 'Per litre', '$' + best.costPerLitre.toFixed(price.estimated ? 2 : 3));
@@ -1351,14 +1304,18 @@
     }
     const markers = !rows && spots.length ? markerSpots(spots, W) : null;
     const top = rows ? 12 + 18 * (Math.max(...rows.map((r) => r.row)) + 1) : markers ? 12 + 22 * markers.rows : 12;
-    // Under the curve: a band for the best point's label, then the pump amounts.
-    const base = top + 216; // where the lowest cost sits
-    const H = base + 72;
+    const base = top + 260;
+    const H = base + 46;
 
     const values = points.map((p) => p.costPerLitre);
-    const y0 = Math.min(...values);
-    let y1 = Math.max(...values);
-    y1 += y1 - y0 > 1e-6 ? (y1 - y0) * 0.08 : 0.1; // a flat line still differs by rounding noise
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const range = Math.max(high - low, 0.05); // a flat line still differs by rounding noise
+    // The axis runs on well below the lowest cost, to a labelled line, so the best point does not
+    // look like zero.
+    const { step } = ticks(low - range / 2, high, 6);
+    const y0 = Math.max(0, Math.floor((low - range / 2) / step) * step);
+    const y1 = Math.ceil(high / step + 0.1) * step;
     const y = (c) => top + ((y1 - c) / (y1 - y0)) * (base - top);
 
     const summary = drops.slice(0, 6).map(dropText).join('; ') + (drops.length > 6 ? `; and ${drops.length - 6} more` : '');
@@ -1380,10 +1337,9 @@
         chart.append(svg('rect', { class: 'zone', x: x(zone.from), y: top, width: Math.max(2, x(zone.to) - x(zone.from)), height: base - top, fill: 'url(#hatch)' }));
       }
     }
-    // Ticks start at the lowest cost, so no gridline runs through the label's band.
-    const down = ticks(y0, y1, 4);
-    const digits = Math.max(2, Math.ceil(-Math.log10(down.step) - 1e-9));
-    for (const value of down.list) {
+    const digits = Math.max(2, Math.ceil(-Math.log10(step) - 1e-9));
+    for (let i = 0; i <= Math.round((y1 - y0) / step); i++) {
+      const value = y0 + i * step;
       chart.append(svg('line', { class: 'grid-line', x1: left, x2: W - right, y1: y(value), y2: y(value) }));
       chart.append(svg('text', { x: left - 6, y: y(value) + 4, 'text-anchor': 'end' }, '$' + value.toFixed(digits)));
     }
@@ -1416,11 +1372,11 @@
       }
     }
     chart.append(svg('circle', { class: 'optimum', cx: x(best.P), cy: y(best.costPerLitre), r: 6 }));
-    const label = svg('text', { class: 'optimum-label', y: base + 24, 'text-anchor': 'middle' },
+    const label = svg('text', { class: 'optimum-label', y: y(best.costPerLitre) + 24, 'text-anchor': 'middle' },
       `${money(best.P)} · $${best.costPerLitre.toFixed(3)}/L`);
     const guide = svg('line', { class: 'cursor-line', y1: top, y2: base, visibility: 'hidden' });
     const dot = svg('circle', { class: 'cursor-dot', r: 4, visibility: 'hidden' });
-    chart.append(label, guide, dot);
+    chart.append(guide, label, dot);
 
     const key = zones.length ? el('p', { class: 'chart-key' }, el('i', { 'aria-hidden': 'true' }), 'Shaded: too little to get your card discount') : null;
     const list = markers ? el('ol', { class: 'drops' }, ...drops.map((drop, i) => el('li', null, el('b', null, String(i + 1)), dropText(drop)))) : null;
@@ -1439,13 +1395,11 @@
       const { P, costPerLitre, deadZone } = points[index];
       show(guide, { x1: x(P), x2: x(P), visibility: 'visible' });
       show(dot, { cx: x(P), cy: y(costPerLitre), visibility: 'visible' });
-      show(label, { visibility: 'hidden' });
       $('chart-readout').textContent = `Pump ${money(P)}: $${costPerLitre.toFixed(3)}/L${deadZone ? ', too little for your card discount' : ''}`;
     };
     const rest = () => {
       index = bestIndex;
       for (const node of [guide, dot]) show(node, { visibility: 'hidden' });
-      show(label, { visibility: 'visible' });
       $('chart-readout').textContent = `Best: ${money(best.P)} at $${best.costPerLitre.toFixed(3)}/L`;
     };
     rest();
@@ -1471,7 +1425,6 @@
 
   function renderPlan(best) {
     const plan = O.planVouchers(active);
-    month = { plan, best };
     const { visits } = plan;
     const tooBig = renderTooBig(plan);
     const unused = plan.unused.some((q) => q > 0);
@@ -1589,7 +1542,6 @@
     $('chart-section').hidden = best.flat || !price;
     renderSavings(best);
     renderPlan(best);
-    renderMonthly();
     renderChosen();
     renderTable();
     if (!$('chart-section').hidden) renderChart(best);
@@ -1945,9 +1897,6 @@
   $('reset').addEventListener('click', () => {
     settings = blank();
     // Saved setups stay; only which one is loaded is forgotten.
-    $('fills').value = '';
-    fit($('fills'));
-    try { localStorage.removeItem(FILLS); } catch (error) { /* ignore */ }
     store.loaded = null;
     naming = null;
     deleted = null;

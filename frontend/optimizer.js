@@ -314,23 +314,6 @@
     return { ...plan, visits, totalSaved, exact: Boolean(split) };
   }
 
-  // Dollars saved over a number of fill-ups. Vouchers run out, so the voucher plan's visits come
-  // first and the rest are the best fill without any. Null when the headline fill is flat.
-  function monthlySavings(s, fills, best = optimise(s).best, plan = planVouchers(s)) {
-    if (!best || best.flat) return null;
-    const visits = plan.visits.slice(0, fills);
-    let total = visits.reduce((sum, v) => sum + v.gross - v.final, 0);
-    const rest = fills - visits.length;
-    if (rest > 0) {
-      const without = { ...s, vouchers: [] };
-      let plain = optimise(without).best;
-      // Any amount saves the same rate, so assume the usual fill.
-      if (plain.flat) plain = computeFill(best.P, [], without);
-      total += rest * (plain.gross - plain.final);
-    }
-    return { total, voucherVisits: visits.length };
-  }
-
   // The first whole cent at which the card discount applies to this combo, or past the top.
   function firstCardCent(combo, s) {
     let low = 1;
@@ -461,7 +444,6 @@
     bestByClosedForm,
     optimise,
     planVouchers,
-    monthlySavings,
     chartSeries,
     chartMarks,
     deadZoneRange,

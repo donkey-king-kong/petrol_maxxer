@@ -97,7 +97,7 @@ p=3.56, card $3 min $50, vouchers $4 min $50:
 - `as_of_date` is the date that price last changed, not the date it was checked.
 - The CSV has a source line first and a second, unrelated SingStat table below the brand rows. Stop at the blank line after the brand rows.
 - Reject prices outside 1.50 to 5.00.
-- Cache for 6 hours in `backend/.cache/`. Vercel functions cannot write there, so fresh replies also carry `s-maxage` for its CDN. If a refresh fails, return the old cache with `stale: true`. With no cache, return 502.
+- Fetch once per Singapore calendar day and cache in `backend/.cache/`. One request brings every brand and grade, so changing the selection never sends another. Vercel functions cannot write there, so fresh replies also carry an `s-maxage` that ends at midnight, for its CDN. If a refresh fails, return the old cache with `stale: true`. With no cache, return 502.
 - Use a generic User-Agent with no personal details.
 
 **`POST /api/read-receipt`** takes `{"image": "data:image/jpeg;base64,..."}`. JSON avoids a multipart dependency.
@@ -129,12 +129,11 @@ Shown in this order, leaving out what cannot be worked out:
 - The receipt check is one card with a "Photo" or "Type it in" switch. Typing asks for pump amount, amount paid and litres; the four discount fields sit under a closed "Add discounts from the receipt" row. Blank fields have no placeholder and mean not known.
 - A photo read fills the typed view and opens the discount row if any discount was found. A read that finds nothing leaves typed numbers alone.
 - The answer card says "You save $X compared with paying full price", with the percentage smaller.
-- "Fill-ups a month" is optional and kept under `petrol_maxxer.fills`. `monthlySavings` counts the voucher plan's visits first, then the best fill without vouchers for the rest (at the headline amount if that fill is flat). No figure when the headline is flat.
-- A line under the answer names the price used, built from the price data, then "Price as of 29 Dec, Numbers.sg": `fetched_at` (when it was last checked) in Singapore time, not `as_of_date`. With `stale: true` it says the price may be out of date. The comparison card shows the same date. The note under Petrol does not repeat any of it.
+- A line under the answer gives the brand, grade and price, then "Last updated 29 Dec": `fetched_at` (when it was last checked) in Singapore time, not `as_of_date`. An estimated price says "about". With `stale: true` it says the price may be out of date. The comparison card shows the same date.
 - While the headline is off screen on the Before tab, the answer stays in view: in the toolbar at 900px and up, and below that in a bar fixed to the bottom ("Pump $100 · $2.42/L"; "about" when estimated, "pay $67.84" when there is no price). Tapping it goes to the answer. The page gets bottom padding and focused fields are scrolled clear of it.
 - Under `file://`, Brand, Grade and the Photo view are hidden and everything else works.
 - The table compares fills for one visit. Voucher counts that need more than 45 L get one closing row that says so and links to the plan.
-- Draw the chart as inline SVG, with the optimum marked. Its label sits in a band below the curve with no gridlines, and is hidden while another point is being read.
+- Draw the chart as inline SVG, with the optimum marked. The cost axis runs on to a labelled line well below the lowest cost, so the best point does not look like zero. The label sits under the point with a background-coloured outline, and stays visible while another point is being read.
 - `chartSeries` says, for each point, which combination wins and whether the card applies. `chartMarks` turns that into the drops (labelled with what starts there, in a band above the plot, or as numbered markers with a list when there is no room) and the dead zones (hatched, with a key).
 - Insert user and server text with `textContent`, never `innerHTML`.
 
