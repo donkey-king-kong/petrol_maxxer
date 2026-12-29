@@ -134,7 +134,7 @@ Shown in this order, leaving out what cannot be worked out:
 - Under `file://`, Brand, Grade and the Photo view are hidden and everything else works.
 - The table compares fills for one visit. Voucher counts that need more than 45 L get one closing row that says so and links to the plan.
 - Draw the chart as inline SVG, with the optimum marked. The cost axis runs on to a labelled line well below the lowest cost, so the best point does not look like zero. The label sits under the point with a background-coloured outline, and stays visible while another point is being read.
-- `chartSeries` says, for each point, which combination wins and whether the card applies. `chartMarks` turns that into the drops (labelled with what starts there, in a band above the plot, or as numbered markers with a list when there is no room) and the dead zones (hatched, with a key).
+- `chartSeries` says, for each point, which combination wins and whether the card applies. `chartMarks` turns that into the drops and the dead zones. Everything is labelled on the chart, with no key: each drop has its amount and what starts there in one row above the plot, and the widest dead zone says "Too little for card". If the drop labels do not all fit, the best fill's and the card's are kept first.
 - Insert user and server text with `textContent`, never `innerHTML`.
 
 ## Saved setups

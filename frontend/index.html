@@ -294,17 +294,11 @@
   .chart .cursor-dot { fill: var(--label); stroke: var(--cell); stroke-width: 2; }
   .chart .cursor-line { stroke: var(--off); }
   .chart .optimum-label { fill: var(--label); font-weight: 600; stroke: var(--cell); stroke-width: 6; stroke-linejoin: round; paint-order: stroke; }
-  .chart .drop-label { fill: var(--label); }
+  .chart .axis-title { fill: var(--label); font-size: 13px; font-weight: 600; }
   .chart .leader { fill: none; stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 2 3; }
-  .chart .marker { fill: var(--cell); stroke: var(--label-2); }
-  .chart .marker-number { fill: var(--label); font-size: 11px; font-weight: 600; }
-  .zone-tint { fill: var(--amber); opacity: .1; }
-  .zone-line { stroke: var(--amber); stroke-width: 2; opacity: .45; }
-  .chart-key { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; color: var(--label-2); font-size: .8125rem; }
-  .chart-key i { flex: none; width: 16px; height: 16px; border: 1px solid var(--amber); border-radius: 4px; background: repeating-linear-gradient(45deg, transparent 0 3px, var(--amber) 3px 4.5px); }
-  .drops { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; font-size: .9375rem; }
-  .drops li { display: flex; align-items: center; gap: 8px; }
-  .drops b { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border: 1px solid var(--label-2); border-radius: 50%; font-size: .6875rem; }
+  .chart .drop-price { fill: var(--label); font-size: 13px; font-weight: 600; }
+  .chart .zone { fill: var(--amber); opacity: .14; }
+  .chart .zone-label { fill: var(--amber); font-weight: 600; }
 
   ul.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   ul.checks > li { display: flex; gap: 10px; align-items: flex-start; }
@@ -1238,47 +1232,46 @@
     return { list, step };
   }
 
-  // "$100: 2 vouchers", worked out from what changes at that drop.
-  function dropText(drop) {
+  // What starts at a drop: "2 vouchers", "card discount" or both.
+  function dropText(drop, card = 'card discount') {
     const parts = [];
     if (drop.vouchers) {
       parts.push(active.vouchers.length > 1
         ? drop.combo.map((n, i) => (n ? `${n}\u00a0×\u00a0${short(active.vouchers[i].value)}` : null)).filter(Boolean).join(' + ')
         : plural(drop.vouchersUsed, 'voucher'));
     }
-    if (drop.card) parts.push(drop.vouchers ? 'card discount' : 'card discount starts');
-    return `${short(drop.P)}: ${parts.join(' and ')}`;
+    if (drop.card) parts.push(card);
+    return parts.join(' + ');
   }
 
-  // Puts each drop's label in one of two rows above the plot, so that no label or leader line
-  // crosses another label. Null if they do not fit.
-  function labelRows(spots, W) {
-    const placed = [];
-    const hits = (x, box) => x > box.from - 4 && x < box.to + 4;
-    for (const spot of spots) {
-      const from = Math.min(W - 2 - spot.width, Math.max(2, spot.x - spot.width / 2));
-      const box = { ...spot, from, to: from + spot.width };
-      box.row = [0, 1].find((row) => placed.every((other) => {
-        if (other.row === row) return box.from > other.to + 10 || box.to < other.from - 10;
-        return other.row < row ? !hits(box.x, other) : !hits(other.x, box);
-      }));
-      if (box.row === undefined) return null;
-      placed.push(box);
+  // Puts labels in one row, each as near as possible to the middle of its own line and always over
+  // it. False if they cannot all fit.
+  function placeLabels(spots, W) {
+    const GAP = 10;
+    // The furthest right each can start with room left for those after it.
+    let limit = W - 2;
+    for (let i = spots.length - 1; i >= 0; i--) {
+      spots[i].last = Math.min(spots[i].x, limit - spots[i].width);
+      limit = spots[i].last - GAP;
     }
-    return placed;
+    let edge = 2;
+    return spots.every((spot) => {
+      const first = Math.max(edge, spot.x - spot.width);
+      spot.from = Math.min(spot.last, Math.max(first, spot.x - spot.width / 2));
+      edge = spot.from + spot.width + GAP;
+      return first <= spot.last;
+    });
   }
 
-  // Spreads numbered markers along their rows so that none touch.
-  function markerSpots(spots, W) {
-    const GAP = 22;
-    const rows = Math.max(1, Math.ceil((spots.length * GAP) / (W - 4)));
-    const placed = spots.map((spot, i) => ({ ...spot, row: i % rows, at: spot.x }));
-    for (let row = 0; row < rows; row++) {
-      const line = placed.filter((spot) => spot.row === row);
-      line.forEach((spot, i) => { spot.at = Math.max(spot.at, i ? line[i - 1].at + GAP : 11); });
-      for (let i = line.length - 1; i >= 0; i--) line[i].at = Math.min(line[i].at, i < line.length - 1 ? line[i + 1].at - GAP : W - 11);
+  // Adds labels from the most important down, skipping any that would not fit.
+  function fitLabels(spots, W) {
+    let kept = [];
+    for (const spot of [...spots].sort((a, b) => a.rank - b.rank)) {
+      const next = [...kept, spot].sort((a, b) => a.x - b.x);
+      if (placeLabels(next, W)) kept = next;
     }
-    return { placed, rows };
+    placeLabels(kept, W);
+    return kept;
   }
 
   function renderChart(best) {
@@ -1291,21 +1284,9 @@
     const x1 = points[points.length - 1].P;
     const x = (P) => left + ((P - x0) / (x1 - x0 || 1)) * (W - left - right);
 
-    // Labels sit above the plot if there is room, otherwise numbers with a list underneath.
-    const spots = drops.map((drop, i) => ({ drop, number: i + 1, text: dropText(drop), x: x(drop.P) }));
-    let rows = null;
-    if (W >= 520 && spots.length) {
-      const ruler = svg('svg', { class: 'chart' });
-      const samples = spots.map((spot) => svg('text', {}, spot.text));
-      ruler.append(...samples);
-      $('chart').replaceChildren(ruler);
-      spots.forEach((spot, i) => { spot.width = samples[i].getComputedTextLength(); });
-      rows = labelRows(spots, W);
-    }
-    const markers = !rows && spots.length ? markerSpots(spots, W) : null;
-    const top = rows ? 12 + 18 * (Math.max(...rows.map((r) => r.row)) + 1) : markers ? 12 + 22 * markers.rows : 12;
+    const top = drops.length ? 46 : 12; // room for the drop labels
     const base = top + 260;
-    const H = base + 46;
+    const H = base + 50;
 
     const values = points.map((p) => p.costPerLitre);
     const low = Math.min(...values);
@@ -1318,7 +1299,7 @@
     const y1 = Math.ceil(high / step + 0.1) * step;
     const y = (c) => top + ((y1 - c) / (y1 - y0)) * (base - top);
 
-    const summary = drops.slice(0, 6).map(dropText).join('; ') + (drops.length > 6 ? `; and ${drops.length - 6} more` : '');
+    const summary = drops.slice(0, 6).map((d) => `${short(d.P)}, ${dropText(d)}`).join('; ') + (drops.length > 6 ? `; and ${drops.length - 6} more` : '');
     const dead = zones.map((z) => `from ${money(z.from)} to ${money(z.to)}`).join(' and ');
     const chart = svg('svg', {
       class: 'chart', viewBox: `0 0 ${W} ${H}`, role: 'img', tabindex: '0',
@@ -1326,16 +1307,8 @@
         summary && `It drops at ${summary}.`, dead && `Too little to get your card discount ${dead}.`,
         'Use the arrow keys to read other amounts.'].filter(Boolean).join(' '),
     });
-    // Hatching as well as colour marks a dead zone.
-    if (zones.length) {
-      const hatch = svg('pattern', { id: 'hatch', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
-      hatch.append(svg('rect', { class: 'zone-tint', width: 7, height: 7 }), svg('line', { class: 'zone-line', x1: 1, x2: 1, y1: 0, y2: 7 }));
-      const defs = svg('defs', {});
-      defs.append(hatch);
-      chart.append(defs);
-      for (const zone of zones) {
-        chart.append(svg('rect', { class: 'zone', x: x(zone.from), y: top, width: Math.max(2, x(zone.to) - x(zone.from)), height: base - top, fill: 'url(#hatch)' }));
-      }
+    for (const zone of zones) {
+      chart.append(svg('rect', { class: 'zone', x: x(zone.from), y: top, width: Math.max(2, x(zone.to) - x(zone.from)), height: base - top }));
     }
     const digits = Math.max(2, Math.ceil(-Math.log10(step) - 1e-9));
     for (let i = 0; i <= Math.round((y1 - y0) / step); i++) {
@@ -1345,45 +1318,67 @@
     }
     const across = ticks(x0, x1, W < 420 ? 4 : 8);
     for (const P of across.list) {
-      chart.append(svg('text', { x: x(P), y: H - 26, 'text-anchor': 'middle' }, '$' + +P.toFixed(2)));
+      chart.append(svg('text', { x: x(P), y: base + 20, 'text-anchor': 'middle' }, '$' + +P.toFixed(2)));
     }
-    chart.append(svg('text', { x: W - right, y: H - 6, 'text-anchor': 'end' }, 'Pump amount'));
+    chart.append(svg('text', { class: 'axis-title', x: (left + W - right) / 2, y: H - 6, 'text-anchor': 'middle' }, 'Pump amount'));
     chart.append(svg('path', {
       class: 'series',
       d: points.map((p, i) => `${i ? 'L' : 'M'}${x(p.P).toFixed(1)} ${y(p.costPerLitre).toFixed(1)}`).join(''),
     }));
-    // Each leader runs down to the top of its drop.
-    const dropTop = (spot) => y(points[spot.drop.index - 1].costPerLitre) - 3;
-    if (rows) {
-      for (const spot of rows) {
-        const baseline = top - 12 - 18 * spot.row;
-        chart.append(svg('line', { class: 'leader', x1: spot.x, x2: spot.x, y1: baseline + 5, y2: dropTop(spot) }));
-        chart.append(svg('text', { class: 'drop-label', x: spot.from, y: baseline }, spot.text));
-      }
-    }
-    if (markers) {
-      const centre = (spot) => top - 17 - 22 * spot.row;
-      for (const spot of markers.placed) {
-        chart.append(svg('path', { class: 'leader', d: `M${spot.at} ${centre(spot) + 9}L${spot.x} ${top - 2}L${spot.x} ${dropTop(spot)}` }));
-      }
-      for (const spot of markers.placed) {
-        chart.append(svg('circle', { class: 'marker', cx: spot.at, cy: centre(spot), r: 9 }));
-        chart.append(svg('text', { class: 'marker-number', x: spot.at, y: centre(spot) + 4, 'text-anchor': 'middle' }, spot.number));
-      }
-    }
+    const spots = drops.map((drop, i) => {
+      const lines = [svg('text', { class: 'drop-price', y: top - 26 }, short(drop.P)),
+        svg('text', { y: top - 11 }, dropText(drop, W < 480 ? 'card' : undefined))];
+      chart.append(...lines);
+      // The best fill's label matters most, then where the card starts, then the smaller fills.
+      const rank = Math.abs(drop.P - best.P) < 0.005 ? -2 : drop.card ? -1 : i;
+      return { drop, lines, rank, x: x(drop.P) };
+    });
+    // The widest dead zone says what it is; the others look the same.
+    const zone = zones.reduce((a, b) => (a && a.to - a.from >= b.to - b.from ? a : b), null);
+    const zoneLines = zone ? ['Too little', 'for card'].map((text, i) => svg('text', { class: 'zone-label', y: base - 23 + 14 * i }, text)) : [];
+    chart.append(...zoneLines);
     chart.append(svg('circle', { class: 'optimum', cx: x(best.P), cy: y(best.costPerLitre), r: 6 }));
-    const label = svg('text', { class: 'optimum-label', y: y(best.costPerLitre) + 24, 'text-anchor': 'middle' },
+    const label = svg('text', { class: 'optimum-label', y: y(best.costPerLitre) + 24 },
       `${money(best.P)} · $${best.costPerLitre.toFixed(3)}/L`);
     const guide = svg('line', { class: 'cursor-line', y1: top, y2: base, visibility: 'hidden' });
     const dot = svg('circle', { class: 'cursor-dot', r: 4, visibility: 'hidden' });
     chart.append(guide, label, dot);
 
-    const key = zones.length ? el('p', { class: 'chart-key' }, el('i', { 'aria-hidden': 'true' }), 'Shaded: too little to get your card discount') : null;
-    const list = markers ? el('ol', { class: 'drops' }, ...drops.map((drop, i) => el('li', null, el('b', null, String(i + 1)), dropText(drop)))) : null;
-    $('chart').replaceChildren(...[chart, key, list].filter(Boolean));
-    // Centred under the point, held inside the chart. Measured, so it must be on the page.
-    const half = label.getComputedTextLength() / 2 + 2;
-    label.setAttribute('x', Math.min(W - half, Math.max(half, x(best.P))));
+    $('chart').replaceChildren(chart);
+
+    // The labels are measured, so they are placed once they are on the page.
+    const widthOf = (lines) => Math.max(...lines.map((line) => line.getComputedTextLength()));
+    for (const spot of spots) spot.width = widthOf(spot.lines);
+    const kept = fitLabels(spots, W);
+    for (const spot of spots) {
+      if (!kept.includes(spot)) {
+        spot.lines.forEach((line) => line.remove());
+        continue;
+      }
+      for (const line of spot.lines) {
+        line.setAttribute('x', spot.from + spot.width / 2);
+        line.setAttribute('text-anchor', 'middle');
+      }
+      // Runs down to the top of the drop.
+      chart.insertBefore(svg('line', { class: 'leader', x1: spot.x, x2: spot.x, y1: top - 5, y2: y(points[spot.drop.index - 1].costPerLitre) - 3 }), spot.lines[0]);
+    }
+    if (zone) {
+      // Inside the zone if it fits, otherwise beside it.
+      const [from, to] = [x(zone.from), x(zone.to)];
+      const width = widthOf(zoneLines);
+      const [at, anchor] = to - from >= width + 8 ? [(from + to) / 2, 'middle']
+        : from - 6 - width >= left ? [from - 6, 'end'] : [to + 6, 'start'];
+      for (const line of zoneLines) {
+        line.setAttribute('x', at);
+        line.setAttribute('text-anchor', anchor);
+      }
+    }
+    // Centred under the point, or to one side of it if that keeps it off a dead zone.
+    const room = label.getComputedTextLength() + 4;
+    const centred = Math.min(W - room, Math.max(4, x(best.P) - room / 2));
+    const clear = [centred, x(best.P) + 4, x(best.P) - room].find((from) => from >= 4 && from + room <= W
+      && zones.every((z) => from > x(z.to) || from + room < x(z.from)));
+    label.setAttribute('x', clear === undefined ? centred : clear);
 
     const bestIndex = points.findIndex((p) => p.P >= best.P - 1e-9);
     let index = bestIndex;
