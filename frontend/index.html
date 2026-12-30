@@ -90,7 +90,12 @@
   #dock button:active { transform: scale(.97); }
   #answer-bar { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: space-between; column-gap: 12px; padding: 6px 20px; border: .5px solid var(--separator); background: var(--cell); color: var(--label); line-height: 1.25; text-align: left; }
   #answer-bar small { color: var(--label-2); font-size: .9375rem; font-weight: 400; }
-  #edit { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 0 22px 0 18px; }
+  #edit { flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 0 20px 0 16px; white-space: nowrap; }
+  @media (max-width: 374px) {
+    #answer-bar { padding-inline: 14px 10px; font-size: .9375rem; }
+    #answer-bar small { font-size: .8125rem; }
+    #edit { gap: 6px; padding: 0 14px 0 12px; font-size: .9375rem; }
+  }
   @media (max-width: 899px) {
     #mini { display: none; }
     /* Room under the footer, and for a focused field, so the floating buttons never cover them. */
@@ -1705,6 +1710,16 @@
 
   const head = () => $(mode === 'own' ? 'own-head' : 'headline');
 
+  // One button in one place: Edit discounts, or Done while the form is being filled in.
+  function showEdit() {
+    const editing = formParts.size > 0;
+    $('edit').hidden = isAfter() || (editing && !shown && !complete(settings));
+    const name = editing ? 'done' : 'edit';
+    if ($('edit').dataset.action === name) return;
+    $('edit').dataset.action = name;
+    $('edit').replaceChildren(icon(editing ? 'check' : 'pencil'), editing ? 'Done' : 'Edit discounts');
+  }
+
   const formParts = new Set(); // the parts of the form in the upper part of the screen
 
   // The answer stays in view while the headline is scrolled away: in the toolbar on a wide
@@ -1716,7 +1731,7 @@
     const appearing = $('answer-bar').hidden && answered && !away;
     document.documentElement.classList.toggle('has-dock', !isAfter());
     $('mini').hidden = $('answer-bar').hidden = !answered || away;
-    $('edit').hidden = isAfter() || formParts.size > 0;
+    showEdit();
     if (appearing) keepClear(document.activeElement);
   }
 
@@ -2253,8 +2268,14 @@
   $('own-amount').addEventListener('focus', showOwnResult);
   window.visualViewport?.addEventListener('resize', () => { if (window.visualViewport.scale === 1) showOwnResult(); });
 
-  $('edit').append(icon('pencil'), 'Edit', hidden(' your details'));
   $('edit').addEventListener('click', () => {
+    if ($('edit').dataset.action === 'done') {
+      // Something half filled in stays open; the answer says what is not counted.
+      if (!complete(settings)) return toAnswer();
+      collapse(true);
+      window.scrollTo({ top: 0 });
+      return head().focus({ preventScroll: true });
+    }
     collapse(false);
     window.scrollTo({ top: 0, behavior: smooth() });
     $('settings').focus({ preventScroll: true });
@@ -2264,7 +2285,7 @@
     renderSetups();
   });
 
-  collapse(phone.matches && complete(settings)); // only here, so the form never closes while in use
+  collapse(phone.matches && complete(settings)); // after this only Done closes the form, never by itself
   setMode('best'); // browsers may restore the other choice on reload
   setImage(null);
   $('receipt-mode').hidden = fromFile; // reading a photo needs the server
