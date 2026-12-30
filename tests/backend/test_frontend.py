@@ -1,7 +1,9 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.main import app
+from backend.main import FreshFiles, app
 
 
 @pytest.mark.parametrize("path", ["/", "/optimizer.js"])
@@ -14,3 +16,18 @@ def test_browsers_check_for_a_newer_page_on_every_load(path):
     again = client.get(path, headers={"If-None-Match": first.headers["ETag"]})
     assert again.status_code == 304
     assert again.headers["Cache-Control"] == "no-cache"
+
+
+def test_an_update_is_noticed_even_with_the_same_date_and_size(tmp_path):
+    page = tmp_path / "index.html"
+    client = TestClient(FreshFiles(directory=tmp_path, html=True))
+    page.write_text("old")
+    os.utime(page, (1540000000, 1540000000))
+    old = client.get("/")
+    page.write_text("new")
+    os.utime(page, (1540000000, 1540000000))
+
+    again = client.get("/", headers={"If-None-Match": old.headers["ETag"]})
+    assert (again.status_code, again.text) == (200, "new")
+    by_date = client.get("/", headers={"If-Modified-Since": "Sat, 20 Oct 2018 01:46:40 GMT"})
+    assert by_date.status_code == 200

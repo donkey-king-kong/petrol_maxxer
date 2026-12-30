@@ -1,11 +1,15 @@
 """FastAPI app: the /api routes, then the static frontend."""
 
+import hashlib
 import hmac
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.datastructures import Headers
+from starlette.staticfiles import NotModifiedResponse
 
 from backend.config import ROOT, load_config
 from backend.deepseek import DeepSeekClient, DeepSeekError, NotConfigured
@@ -81,6 +85,15 @@ def api_read_receipt(body: Upload, client: DeepSeekClient = Depends(get_client))
 
 class FreshFiles(StaticFiles):
     """Makes browsers check for a newer file on every load. An unchanged one is a short 304 reply."""
+
+    def file_response(self, full_path, stat_result, scope, status_code=200):
+        # Vercel gives every file the same date, so tell versions apart by their contents.
+        tag = hashlib.sha256(Path(full_path).read_bytes()).hexdigest()[:32]
+        response = FileResponse(full_path, status_code, {"ETag": f'"{tag}"'}, stat_result=stat_result)
+        del response.headers["Last-Modified"]
+        if self.is_not_modified(response.headers, Headers(scope=scope)):
+            return NotModifiedResponse(response.headers)
+        return response
 
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)
