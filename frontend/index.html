@@ -353,8 +353,15 @@
   .chart .axis-title { fill: var(--label); font-size: 13px; font-weight: 600; }
   .chart .leader { fill: none; stroke: var(--label-2); stroke-width: 1; stroke-dasharray: 2 3; }
   .chart .drop-price { fill: var(--label); font-size: 13px; font-weight: 600; }
-  .chart .zone { fill: var(--amber); opacity: .14; }
+  .chart .zone { fill: var(--amber); opacity: .16; }
+  .chart .zone-edge { fill: var(--amber); }
   .chart .zone-label { fill: var(--amber); font-weight: 600; }
+
+  /* Names the shaded part of the chart when it is too narrow to write in; the swatch is drawn the same way. */
+  #zone-key { display: flex; gap: 10px; margin-top: 12px; color: var(--label-2); font-size: .9375rem; line-height: 1.4; }
+  #zone-key b { color: var(--label); font-weight: 600; white-space: nowrap; }
+  #zone-key i { position: relative; flex: none; width: 18px; height: 18px; margin-top: 2px; border-bottom: 3px solid var(--amber); overflow: hidden; }
+  #zone-key i::before { content: ""; position: absolute; inset: 0; background: var(--amber); opacity: .16; }
 
   ul.checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   ul.checks > li { display: flex; gap: 10px; align-items: flex-start; }
@@ -593,6 +600,7 @@
       <p id="chart-readout" aria-live="polite"></p>
     </div>
     <div id="chart"></div>
+    <p id="zone-key" hidden></p>
   </section>
   </div>
   </div>
@@ -1528,6 +1536,7 @@
   function renderChart(best) {
     const points = O.chartSeries(active);
     $('chart-readout').textContent = '';
+    $('zone-key').hidden = true;
     if (points.length < 2) return $('chart').replaceChildren();
     const { drops, zones } = O.chartMarks(points, active);
     const W = Math.max(280, $('chart').clientWidth), left = 48, right = 20;
@@ -1560,7 +1569,8 @@
         'Use the arrow keys to read other amounts.'].filter(Boolean).join(' '),
     });
     for (const zone of zones) {
-      chart.append(svg('rect', { class: 'zone', x: x(zone.from), y: top, width: Math.max(2, x(zone.to) - x(zone.from)), height: base - top }));
+      chart.append(svg('rect', { class: 'zone', x: x(zone.from), y: top, width: Math.max(2, x(zone.to) - x(zone.from)), height: base - top }),
+        svg('rect', { class: 'zone-edge', x: x(zone.from), y: base - 3, width: Math.max(2, x(zone.to) - x(zone.from)), height: 3 }));
     }
     const digits = Math.max(2, Math.ceil(-Math.log10(step) - 1e-9));
     for (let i = 0; i <= Math.round((y1 - y0) / step); i++) {
@@ -1579,7 +1589,7 @@
     }));
     const spots = drops.map((drop, i) => {
       const lines = [svg('text', { class: 'drop-price', y: top - 26 }, short(drop.P)),
-        svg('text', { y: top - 11 }, dropText(drop, W < 480 ? 'card' : undefined))];
+        svg('text', { y: top - 11 }, dropText(drop))];
       chart.append(...lines);
       // The best fill's label matters most, then where the card starts, then the smaller fills.
       const rank = Math.abs(drop.P - best.P) < 0.005 ? -2 : drop.card ? -1 : i;
@@ -1587,7 +1597,7 @@
     });
     // The widest dead zone says what it is; the others look the same.
     const zone = zones.reduce((a, b) => (a && a.to - a.from >= b.to - b.from ? a : b), null);
-    const zoneLines = zone ? ['Too little', 'for card'].map((text, i) => svg('text', { class: 'zone-label', y: base - 23 + 14 * i }, text)) : [];
+    const zoneLines = zone ? ['No card', 'discount'].map((text, i) => svg('text', { class: 'zone-label', y: base - 23 + 14 * i }, text)) : [];
     chart.append(...zoneLines);
     chart.append(svg('circle', { class: 'optimum', cx: x(best.P), cy: y(best.costPerLitre), r: 6 }));
     const label = svg('text', { class: 'optimum-label', y: y(best.costPerLitre) + 24 },
@@ -1607,8 +1617,18 @@
 
     // The labels are measured, so they are placed once they are on the page.
     const widthOf = (lines) => Math.max(...lines.map((line) => line.getComputedTextLength()));
-    for (const spot of spots) spot.width = widthOf(spot.lines);
-    const kept = fitLabels(spots, W);
+    // The clearest words for the card that do not cost another label its place.
+    const { type, amount } = active.card;
+    const fitWith = (card) => {
+      for (const spot of spots) {
+        spot.lines[1].textContent = dropText(spot.drop, card);
+        spot.width = widthOf(spot.lines);
+      }
+      return fitLabels(spots, W);
+    };
+    const words = ['card discount', `card −${type === 'percent' ? percent(amount) : short(amount)}`, 'card'];
+    const counts = words.map((card) => fitWith(card).length);
+    const kept = fitWith(words[counts.indexOf(Math.max(...counts))]);
     for (const spot of spots) {
       if (!kept.includes(spot)) {
         spot.lines.forEach((line) => line.remove());
@@ -1622,20 +1642,25 @@
       chart.insertBefore(svg('line', { class: 'leader', x1: spot.x, x2: spot.x, y1: top - 5, y2: y(points[spot.drop.index - 1].costPerLitre) - 3 }), spot.lines[0]);
     }
     if (zone) {
-      // Inside the zone if it fits, otherwise beside it.
+      // Written in the zone if it fits. Beside it, it would seem to be about the wrong part, so
+      // otherwise a line under the chart gives the amounts.
       const [from, to] = [x(zone.from), x(zone.to)];
-      const width = widthOf(zoneLines);
-      const [at, anchor] = to - from >= width + 8 ? [(from + to) / 2, 'middle']
-        : from - 6 - width >= left ? [from - 6, 'end'] : [to + 6, 'start'];
+      const inside = to - from >= widthOf(zoneLines) + 8;
       for (const line of zoneLines) {
-        line.setAttribute('x', at);
-        line.setAttribute('text-anchor', anchor);
+        if (!inside) line.remove();
+        line.setAttribute('x', (from + to) / 2);
+        line.setAttribute('text-anchor', 'middle');
       }
+      $('zone-key').hidden = inside;
+      const ranges = zones.slice(0, 3).flatMap((z, i) => [i ? ', ' : null, el('b', null, `${short(z.from)} to ${short(z.to)}`)]);
+      $('zone-key').replaceChildren(el('i', { 'aria-hidden': 'true' }),
+        el('span', null, ...(zones.length > 3 ? ['Shaded amounts are'] : [...ranges, ' is']), ' too little for your card discount'));
     }
-    // Centred under the point, or to one side of it if that keeps it off a dead zone.
+    // Centred under the point, or moved along if that keeps it under the point and off a dead zone.
     const room = label.getComputedTextLength() + 4;
     const centred = Math.min(W - room, Math.max(4, x(best.P) - room / 2));
-    const clear = [centred, x(best.P) + 4, x(best.P) - room].find((from) => from >= 4 && from + room <= W
+    const beside = zones.map((z) => x(z.to) + 5).filter((from) => from <= x(best.P) && from + room >= x(best.P));
+    const clear = [centred, ...beside, x(best.P) + 4, x(best.P) - room].find((from) => from >= 4 && from + room <= W
       && zones.every((z) => from > x(z.to) || from + room < x(z.from)));
     label.setAttribute('x', clear === undefined ? centred : clear);
 
