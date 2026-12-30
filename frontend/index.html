@@ -224,24 +224,25 @@
   #headline { font-size: 1.1875rem; line-height: 1.4; }
   #headline .lead { display: block; font-size: clamp(2.5rem, 11.5vw, 4rem); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; }
   #headline .lead b { color: var(--accent); font-weight: inherit; }
-  .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding-top: 16px; border-top: .5px solid var(--separator); }
+  .figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; padding-top: 16px; border-top: .5px solid var(--separator); }
   .figures dt { color: var(--label-2); font-size: .8125rem; }
   .figures dd { margin: 2px 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; }
-  @media (min-width: 1000px) { .figures { grid-template-columns: none; grid-auto-flow: column; justify-content: space-between; } }
+  @media (max-width: 359px) { .figures dd { font-size: 1.125rem; } }
   #savings { margin-top: 16px; font-size: 1.1875rem; line-height: 1.4; text-wrap: pretty; }
   #savings strong { font-weight: 700; }
   #savings small { display: inline-block; color: var(--label-2); font-size: .875rem; }
   .figures:empty { display: none; }
   #price-line { margin-top: 12px; }
   #answer-mode { max-width: 360px; margin-bottom: 20px; }
+  #answer-mode label { flex: 1 1 0; }
+  #answer-mode span { min-height: 40px; }
   #own-head { font-size: 1.1875rem; line-height: 1.4; }
-  #own-head label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px .25em; font-size: clamp(2rem, 9vw, 3.5rem); font-weight: 700; line-height: 1.2; letter-spacing: -.035em; }
-  #own-head .value { height: 1.35em; padding: 0 .25em; border-radius: 12px; color: var(--accent); }
+  #own-head label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px .25em; font-size: clamp(2rem, 9vw, 4rem); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; }
+  #own-head .value { height: 1.25em; min-height: 44px; padding: 0 .25em; border-radius: 12px; color: var(--accent); }
   #own-head .value > span { color: inherit; }
   #own-head .error { padding: 4px 0 0; text-align: left; font-size: .9375rem; }
   #own-using { margin-top: 4px; }
-  #own-compare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 16px; padding-top: 16px; border-top: .5px solid var(--separator); }
-  #own-compare p { flex: 1 1 220px; }
+  #own-compare { margin-top: 4px; }
   .stale { color: var(--label); font-weight: 600; }
   .stale .icon { display: inline-block; width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; color: var(--amber); }
   #compare-fresh { margin-top: 12px; font-size: .8125rem; }
@@ -347,7 +348,7 @@
       <legend class="sr-only">Amount to pump</legend>
       <div class="segments">
         <label><input type="radio" name="answer-mode" value="best" checked><span>Best amount</span></label>
-        <label><input type="radio" name="answer-mode" value="own"><span>My own amount</span></label>
+        <label><input type="radio" name="answer-mode" value="own"><span>My amount</span></label>
       </div>
     </fieldset>
     <div id="empty">
@@ -363,13 +364,10 @@
       </div>
       <p id="repeat" class="muted" hidden></p>
       <p id="savings"></p>
+      <p id="own-compare" class="muted" hidden></p>
       <dl id="figures" class="figures"></dl>
       <p id="price-line" class="muted"></p>
       <p id="dead-zone" class="note" hidden></p>
-      <div id="own-compare" hidden>
-        <p id="own-compare-text"></p>
-        <button type="button" id="use-best" class="tinted">Use best amount</button>
-      </div>
     </div>
   </section>
 
@@ -1159,24 +1157,20 @@
 
   function renderFigures(fill) {
     const about = price && price.estimated;
-    const rate = price && figure(about ? 'Per litre, estimated' : 'Per litre', '$' + fill.costPerLitre.toFixed(about ? 2 : 3));
-    const litres = price && (mode === 'own'
-      ? figure(about ? 'Litres, estimated' : 'Litres', `${fill.litres.toFixed(about ? 1 : 2)} L`)
-      : figure('Room needed in tank', `${fill.litres.toFixed(1)} L`));
-    $('figures').replaceChildren(...(fill.flat ? [rate] : [figure('You pay', money(fill.final)), rate, litres]).filter(Boolean));
+    const rate = price && figure(about ? 'Est. per litre' : 'Per litre', '$' + fill.costPerLitre.toFixed(about ? 2 : 3));
+    const litres = price && figure(about ? 'Est. litres' : 'Litres', `${fill.litres.toFixed(1)} L`);
+    $('figures').replaceChildren(...(fill.flat ? [rate] : [figure('You pay', money(fill.final)), litres, rate]).filter(Boolean));
   }
 
   // How the user's own amount compares with the best one.
   function renderOwnCompare(fill, best) {
     let text = '';
-    let cheaper = false;
     if (best) {
       const target = money(best.flat ? best.flatFrom : best.P);
       const more = fill.costPerLitre - best.costPerLitre;
       if (Math.abs(more) < 0.0005) {
         text = !best.flat && Math.abs(fill.gross - best.P) < 0.005 ? 'This is the best amount.' : 'This is as cheap per litre as the best amount.';
       } else if (more > 0) {
-        cheaper = true;
         const about = price && price.estimated;
         text = `${target} is the best amount: ${price
           ? `${about ? 'about ' : ''}$${more.toFixed(about && more >= 0.01 ? 2 : 3)} a litre cheaper.`
@@ -1185,8 +1179,7 @@
       // Cheaper than the best only happens past a full tank, which the note covers.
     }
     $('own-compare').hidden = !text;
-    $('own-compare-text').textContent = text;
-    $('use-best').hidden = !cheaper;
+    $('own-compare').textContent = text;
   }
 
   // The amount the user typed, as a fill. Null, with a message if it is wrong, when there is none.
@@ -2067,12 +2060,6 @@
   $('answer-mode').addEventListener('change', (event) => {
     setMode(event.target.value);
     render();
-  });
-  $('use-best').addEventListener('click', () => {
-    setMode('best');
-    ownTyped = false;
-    render();
-    $('headline').focus({ preventScroll: true });
   });
   $('add-voucher').addEventListener('click', () => {
     settings.vouchers.push({ value: NaN, minSpend: NaN, qty: 1 });
