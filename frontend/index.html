@@ -9,7 +9,10 @@
   // Before first paint, so a saved dark theme does not flash white.
   try { if (localStorage.getItem('petrol_maxxer.theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (error) { /* storage blocked: light */ }
 </script>
-<link rel="icon" href="data:,">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-48.png" sizes="48x48" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.json">
 <style>
   :root {
     color-scheme: light;
@@ -147,6 +150,16 @@
     main.after .col-inputs { display: contents; }
     main.after #reset { order: 1; justify-self: center; margin-top: 0; }
   }
+
+  /* On a phone, details that were already filled in when the page opened start as one row. */
+  main.after #save-block, #summary { display: none; }
+  @media (max-width: 899px) {
+    main.collapsed:not(.after) #summary { display: block; }
+    main.collapsed:not(.after) :is(#setups, #settings, #save-block, #reset) { display: none; }
+  }
+  #edit-details { justify-content: space-between; color: var(--label); }
+  #edit-details b { flex: none; color: var(--accent); font-weight: 400; }
+  #settings:focus, #save-note:focus { outline: none; }
 
   /* Where to pump */
   main.after #compare-section { display: none; }
@@ -355,50 +368,14 @@
   </div>
 </nav>
 <main>
-  <section class="panel result" id="result" aria-live="polite">
-    <fieldset id="answer-mode">
-      <legend class="sr-only">Amount to pump</legend>
-      <div class="card-tabs">
-        <label><input type="radio" name="answer-mode" value="best" checked><span>Best amount</span></label>
-        <label><input type="radio" name="answer-mode" value="own"><span>My amount</span></label>
-      </div>
-    </fieldset>
-    <div id="answer">
-      <p id="headline" tabindex="-1"></p>
-      <div id="own-head" tabindex="-1" hidden>
-        <label for="own-amount">How much do you want to pump?</label>
-        <div class="amount-field"><span aria-hidden="true">$</span><input type="number" id="own-amount" step="0.01" min="0" inputmode="decimal" enterkeyhint="done" placeholder="0.00" autocomplete="off" aria-describedby="own-error"></div>
-        <span class="error" id="own-error"></span>
-      </div>
-      <dl id="own-answer" hidden></dl>
-      <p id="repeat" class="muted" hidden></p>
-      <p id="savings"></p>
-      <dl id="figures" class="figures"></dl>
-      <p id="price-line" class="muted"></p>
-      <p id="pending" class="muted" hidden></p>
-      <p id="dead-zone" class="note" hidden></p>
-      <div id="own-advice" hidden>
-        <p id="own-advice-text"></p>
-        <button type="button" id="use-best" class="tinted"></button>
-      </div>
-    </div>
-  </section>
-
-  <section class="panel" id="compare-section" aria-labelledby="compare-title" hidden>
-    <h2 id="compare-title">Where to pump</h2>
-    <p class="muted" id="compare-basis"></p>
-    <ol id="compare-rows"></ol>
-    <p class="note" id="compare-note" hidden></p>
-    <p class="muted" id="compare-fresh" hidden></p>
-  </section>
-
   <div class="col-inputs">
+  <div class="group" id="summary"><button type="button" class="row" id="edit-details"></button></div>
   <section class="block" id="setups" aria-labelledby="setups-title" hidden>
     <h2 id="setups-title">My setups</h2>
     <div class="group" id="setup-list"></div>
     <p class="foot" id="setup-note" role="status"></p>
   </section>
-  <form id="settings" autocomplete="off" novalidate>
+  <form id="settings" tabindex="-1" autocomplete="off" novalidate>
     <section class="block">
       <h2>Petrol</h2>
       <div class="group">
@@ -477,6 +454,10 @@
       <p class="foot">Already set to match SPC receipts.</p>
     </section>
   </form>
+  <section class="block" id="save-block" aria-label="Save these details" hidden>
+    <div class="group" id="save-list"></div>
+    <p class="foot" id="save-note" role="status" tabindex="-1"></p>
+  </section>
 
   <section class="block" id="check">
     <h2>Check a receipt</h2>
@@ -512,6 +493,43 @@
 
   <button type="button" id="reset" class="plain">Clear all</button>
   </div>
+
+  <section class="panel result" id="result" aria-live="polite">
+    <fieldset id="answer-mode">
+      <legend class="sr-only">Amount to pump</legend>
+      <div class="card-tabs">
+        <label><input type="radio" name="answer-mode" value="best" checked><span>Best amount</span></label>
+        <label><input type="radio" name="answer-mode" value="own"><span>My amount</span></label>
+      </div>
+    </fieldset>
+    <div id="answer">
+      <p id="headline" tabindex="-1"></p>
+      <div id="own-head" tabindex="-1" hidden>
+        <label for="own-amount">How much do you want to pump?</label>
+        <div class="amount-field"><span aria-hidden="true">$</span><input type="number" id="own-amount" step="0.01" min="0" inputmode="decimal" enterkeyhint="done" placeholder="0.00" autocomplete="off" aria-describedby="own-error"></div>
+        <span class="error" id="own-error"></span>
+      </div>
+      <dl id="own-answer" hidden></dl>
+      <p id="repeat" class="muted" hidden></p>
+      <p id="savings"></p>
+      <dl id="figures" class="figures"></dl>
+      <p id="price-line" class="muted"></p>
+      <p id="pending" class="muted" hidden></p>
+      <p id="dead-zone" class="note" hidden></p>
+      <div id="own-advice" hidden>
+        <p id="own-advice-text"></p>
+        <button type="button" id="use-best" class="tinted"></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="compare-section" aria-labelledby="compare-title" hidden>
+    <h2 id="compare-title">Where to pump</h2>
+    <p class="muted" id="compare-basis"></p>
+    <ol id="compare-rows"></ol>
+    <p class="note" id="compare-note" hidden></p>
+    <p class="muted" id="compare-fresh" hidden></p>
+  </section>
 
   <div class="col-results">
   <section class="panel" id="receipt-panel">
@@ -651,6 +669,7 @@
   }
 
   const hidden = (text) => el('span', { class: 'sr-only' }, text);
+  const phone = window.matchMedia('(max-width: 899px)'); // one column, as in the styles
   const smooth = () => (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 
   // ---- form ----
@@ -843,6 +862,21 @@
     }
   }
 
+  // The details in one line: "SPC 95 · 5% kiosk · 1 voucher · $3 card".
+  function renderSummary() {
+    const { card } = settings;
+    const held = settings.vouchers.reduce((sum, v) => sum + (v.qty || 0), 0);
+    const text = [
+      settings.brand && priceState !== 'failed' && `${settings.brand} ${GRADES[settings.grade]}`,
+      settings.kioskRate > 0 && `${percent(settings.kioskRate)} kiosk`,
+      held > 0 && plural(held, 'voucher'),
+      card.enabled && `${card.type === 'percent' ? percent(card.amount) : short(card.amount)} card`,
+    ].filter(Boolean).map((part) => part.replace(/ /g, '\u00a0')).join(' · '); // wrap only between parts
+    $('edit-details').replaceChildren(el('span', null, text), el('b', null, 'Edit', hidden(' details')));
+  }
+
+  const collapse = (on) => document.querySelector('main').classList.toggle('collapsed', on);
+
   // ---- saved setups ----
 
   const SETUPS = 'petrol_maxxer.setups';
@@ -893,6 +927,7 @@
   let naming = null; // { id: null for a new setup, name } while a name is being typed
   let deleted = null; // { item, index, loaded } that Undo can put back
   let setupNote = '';
+  let savedHere = false; // the note is about the save row, which on a phone is below the form
   let setupsDrawn = '';
 
   // What is compared to tell whether the loaded setup has been edited.
@@ -935,8 +970,17 @@
 
   // After the list is redrawn, put the keyboard back where it was working.
   function focusSetup(selector) {
+    savedHere = false;
     renderSetups();
-    ($('setup-list').querySelector(selector) || $('setup-list').querySelector('button'))?.focus();
+    (document.querySelector(`:is(#setup-list, #save-list) ${selector}`) || $('setup-list').querySelector('button'))?.focus();
+  }
+
+  // After saving. On a phone the list is a long way up, so stay by the save row and say it worked.
+  function focusSaved(id) {
+    if (!phone.matches) return focusSetup(`[data-load="${CSS.escape(id)}"]`);
+    savedHere = true;
+    renderSetups();
+    $('save-note').focus({ preventScroll: true });
   }
 
   function finishNaming(text) {
@@ -952,11 +996,12 @@
       store.loaded = id;
       setupNote = wanted && name !== wanted ? `That name was taken, so it is saved as ${name}.` : `Saved ${name}.`;
     }
-    const id = naming.id || store.loaded;
+    const renamed = naming.id;
     naming = null;
     deleted = null;
     saveSetups();
-    focusSetup(`[data-load="${CSS.escape(id)}"]`);
+    if (renamed) focusSetup(`[data-load="${CSS.escape(renamed)}"]`);
+    else focusSaved(store.loaded);
     renderCompare();
   }
 
@@ -1044,14 +1089,20 @@
 
     // Redraw only on a change, so a half-typed name is not interrupted.
     const state = JSON.stringify([store.items.map((i) => [i.id, i.name]), store.loaded, edited, ready, canSave,
-      naming && naming.id, Boolean(naming), deleted && deleted.item.id, suggestedName()]);
-    $('setup-note').textContent = note;
+      naming && naming.id, Boolean(naming), deleted && deleted.item.id, suggestedName(), phone.matches]);
+    const below = phone.matches && savedHere;
+    $('save-note').textContent = below && loaded && !edited ? note : '';
+    $('setup-note').textContent = below ? '' : note;
     $('setup-note').classList.toggle('sr-only', !/name was taken|blocking storage/.test(note));
-    if (state === setupsDrawn) return;
+    if (state === setupsDrawn) {
+      $('save-block').hidden = !$('save-list').children.length && !$('save-note').textContent;
+      return;
+    }
     setupsDrawn = state;
 
     const rows = store.items.map((item) => setupRow(item, edited));
     if (deleted) rows.splice(deleted.index, 0, undoRow());
+    const actions = phone.matches ? [] : rows; // on a phone, saving comes after the form
     if (edited && ready && !naming) {
       const update = el('button', { type: 'button', class: 'row', id: 'update-setup' }, icon('check'), `Update ${loaded.name}`);
       update.addEventListener('click', () => {
@@ -1059,18 +1110,20 @@
         setupNote = `Updated ${loaded.name}.`;
         deleted = null;
         saveSetups();
-        focusSetup(`[data-load="${CSS.escape(loaded.id)}"]`);
+        focusSaved(loaded.id);
         renderCompare();
       });
-      rows.push(update);
+      actions.push(update);
     }
-    if (naming && !naming.id) rows.push(nameForm());
+    if (naming && !naming.id) actions.push(nameForm());
     else if (canSave && !naming) {
       const start = el('button', { type: 'button', class: 'row', id: 'save-setup' }, icon('plus'), edited ? 'Save as a new setup' : 'Save this setup');
       start.addEventListener('click', () => startNaming(null, suggestedName()));
-      rows.push(start);
+      actions.push(start);
     }
     $('setup-list').replaceChildren(...rows);
+    $('save-list').replaceChildren(...(phone.matches ? actions : []));
+    $('save-block').hidden = !$('save-list').children.length && !$('save-note').textContent;
     $('setups').hidden = !rows.length;
     $('setups-title').classList.toggle('sr-only', !store.items.length && !deleted);
   }
@@ -1656,7 +1709,10 @@
   function keepClear(node) {
     const bar = $('answer-bar');
     if (bar.hidden || !bar.offsetHeight || !node || node === bar || !node.matches('input, select, button, summary, a, [tabindex]')) return;
-    const covered = node.getBoundingClientRect().bottom + 8 - bar.getBoundingClientRect().top;
+    const box = node.getBoundingClientRect();
+    // Not the whole form, nor a field the user has scrolled away from.
+    if (node === $('settings') || box.top >= window.innerHeight) return;
+    const covered = box.bottom + 8 - bar.getBoundingClientRect().top;
     if (covered > 0) window.scrollBy(0, covered);
   }
   document.addEventListener('focusin', (event) => keepClear(event.target));
@@ -1689,6 +1745,7 @@
     outcome = hasDiscount(active) ? O.optimise(active) : null;
     const best = outcome && outcome.best;
     renderInsights();
+    renderSummary();
     renderSetups();
     renderCompare();
 
@@ -2134,6 +2191,7 @@
   });
   $('reset').addEventListener('click', () => {
     settings = blank();
+    collapse(false);
     // Saved setups stay; only which one is loaded is forgotten.
     store.loaded = null;
     naming = null;
@@ -2161,11 +2219,29 @@
   const watcher = new IntersectionObserver(showMini, { rootMargin: '-56px 0px 0px 0px' });
   for (const id of ['headline', 'own-head']) watcher.observe($(id));
   const toAnswer = () => {
-    window.scrollTo({ top: 0, behavior: smooth() });
+    if (phone.matches) $('result').scrollIntoView({ block: 'start', behavior: smooth() });
+    else window.scrollTo({ top: 0, behavior: smooth() });
     head().focus({ preventScroll: true });
   };
   for (const id of ['mini', 'answer-bar']) $(id).addEventListener('click', toAnswer);
 
+  // With the keyboard open, keep the card at the top so the result shows under the field.
+  const showOwnResult = () => {
+    if (phone.matches && document.activeElement === $('own-amount')) $('result').scrollIntoView({ block: 'start' });
+  };
+  $('own-amount').addEventListener('focus', showOwnResult);
+  window.visualViewport?.addEventListener('resize', () => { if (window.visualViewport.scale === 1) showOwnResult(); });
+
+  $('edit-details').addEventListener('click', () => {
+    collapse(false);
+    $('settings').focus({ preventScroll: true });
+  });
+  phone.addEventListener('change', () => {
+    if (!phone.matches) collapse(false);
+    renderSetups();
+  });
+
+  collapse(phone.matches && complete(settings)); // only here, so the form never closes while in use
   setMode('best'); // browsers may restore the other choice on reload
   setImage(null);
   $('receipt-mode').hidden = fromFile; // reading a photo needs the server
