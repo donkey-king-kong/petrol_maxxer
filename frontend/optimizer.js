@@ -169,6 +169,12 @@
     return a.P > b.P + EPS;
   }
 
+  // The cheapest way to pay for one chosen pump amount, or null if there are too many combinations.
+  function bestAtAmount(P, s) {
+    const fills = eligibleFills(P, s);
+    return fills && fills.reduce((best, fill) => (isBetter(fill, best) ? fill : best), null);
+  }
+
   function optimise(s) {
     const combos = feasibleCombos(s);
     if (!combos) return { tooMany: true, best: null, results: [], mismatch: false };
@@ -438,6 +444,7 @@
     MAX_COMBOS,
     computeFill,
     eligibleFills,
+    bestAtAmount,
     maxPump,
     closedFormValid,
     bestByBruteForce,

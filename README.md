@@ -37,6 +37,7 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 - **Where to pump**: with two or more saved setups, they are ranked by cost per litre at each brand's price. Estimated prices are marked, with the price at which the ranking would change.
 - Two tabs: **Before pumping** to find the cheapest fill, and **After pumping** (`#after`) to check a receipt.
 - Best pump amount for every voucher combination, with a breakdown, a cost-per-litre chart that labels each price drop and shades dead zones, and dead zone warnings.
+- **Try your own amount**: type any pump amount to see what you would pay, the litres you would get and how it compares with the best fill. It picks the cheapest vouchers for that amount.
 - A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It finds the split with the lowest cost per litre overall, and assumes the card discount works on every visit.
 - Pick a brand and grade, and today's pump price is looked up for you.
 - Results appear once a brand and at least one discount are filled in. Fills are limited to 45 L, and the answer says how much room it needs in the tank.

@@ -370,3 +370,24 @@ test('eligible fills lists every combination usable at one amount, tank size asi
   const rows = [1, 2, 3, 4].map(() => ({ value: 1, minSpend: 1, qty: 10 }));
   assert.equal(O.eligibleFills(100, settings({ vouchers: rows })), null);
 });
+
+test('best at a chosen amount uses the cheapest vouchers for it', () => {
+  const full = O.bestAtAmount(100, settings());
+  assert.deepEqual(full.combo, [2]);
+  near(full.final, 67.84);
+  near(full.litres, 100 / 3.56);
+  assert.deepEqual(O.bestAtAmount(60, settings()).combo, [1]);
+  near(O.bestAtAmount(60, settings()).final, 43.12);
+  // Below the voucher minimum, only the kiosk discount is left.
+  near(O.bestAtAmount(30, settings()).final, 23.1);
+  // A voucher that costs a bigger card discount is not worth using.
+  const card = O.bestAtAmount(65, settings({ card: { amount: 5 } }));
+  assert.deepEqual(card.combo, [0]);
+  near(card.final, 45.05);
+});
+
+test('best at a chosen amount works with no discounts and gives up on too many vouchers', () => {
+  near(O.bestAtAmount(50, settings({ kioskRate: 0, vouchers: [], card: { enabled: false } })).final, 50);
+  const rows = [1, 2, 3, 4].map(() => ({ value: 1, minSpend: 1, qty: 10 }));
+  assert.equal(O.bestAtAmount(100, settings({ vouchers: rows })), null);
+});

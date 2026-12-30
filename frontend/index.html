@@ -224,15 +224,17 @@
   #headline { font-size: 1.1875rem; line-height: 1.4; }
   #headline .lead { display: block; font-size: clamp(2.5rem, 11.5vw, 4rem); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; }
   #headline .lead b { color: var(--accent); font-weight: inherit; }
-  #figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding-top: 16px; border-top: .5px solid var(--separator); }
-  #figures dt { color: var(--label-2); font-size: .8125rem; }
-  #figures dd { margin: 2px 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; }
-  @media (min-width: 1000px) { #figures { grid-template-columns: none; grid-auto-flow: column; justify-content: space-between; } }
+  .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0 0; padding-top: 16px; border-top: .5px solid var(--separator); }
+  .figures dt { color: var(--label-2); font-size: .8125rem; }
+  .figures dd { margin: 2px 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; }
+  @media (min-width: 1000px) { .figures { grid-template-columns: none; grid-auto-flow: column; justify-content: space-between; } }
   #savings { margin-top: 16px; font-size: 1.1875rem; line-height: 1.4; text-wrap: pretty; }
   #savings strong { font-weight: 700; }
   #savings small { display: inline-block; color: var(--label-2); font-size: .875rem; }
-  #figures:empty { display: none; }
+  .figures:empty { display: none; }
   #price-line { margin-top: 12px; }
+  #own-section .row, #own-section .error { padding-inline: 0; }
+  #own-result .muted { margin-top: 16px; }
   .stale { color: var(--label); font-weight: 600; }
   .stale .icon { display: inline-block; width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; color: var(--amber); }
   #compare-fresh { margin-top: 12px; font-size: .8125rem; }
@@ -341,7 +343,7 @@
       <p id="headline" tabindex="-1"></p>
       <p id="repeat" class="muted" hidden></p>
       <p id="savings"></p>
-      <dl id="figures"></dl>
+      <dl id="figures" class="figures"></dl>
       <p id="price-line" class="muted"></p>
       <p id="dead-zone" class="note" hidden></p>
     </div>
@@ -488,6 +490,19 @@
   </section>
 
   <div id="before-results">
+  <section class="panel" id="own-section" aria-labelledby="own-title" hidden>
+    <h2 id="own-title">Try your own amount</h2>
+    <div class="field">
+      <label class="row">Pump amount<span class="value"><span>$</span><input type="number" id="own-amount" step="0.01" min="0" inputmode="decimal" placeholder="0" autocomplete="off" aria-describedby="own-error"></span></label>
+      <span class="error" id="own-error"></span>
+    </div>
+    <div id="own-result" aria-live="polite" hidden>
+      <dl id="own-figures" class="figures"></dl>
+      <p id="own-summary" class="muted"></p>
+      <p id="own-note" class="note" hidden></p>
+    </div>
+  </section>
+
   <section class="panel" id="table-section" hidden>
     <h2>Compare voucher options for one visit</h2>
     <div class="table-wrap"><table id="table">
@@ -1100,17 +1115,21 @@
 
   const totalHeld = () => active.vouchers.reduce((sum, v) => sum + v.qty, 0);
 
+  // "1 of your 2 vouchers", naming them if there is more than one kind.
+  function vouchersText(fill) {
+    if (!fill.vouchersUsed) return 'no vouchers';
+    const held = totalHeld();
+    const used = fill.vouchersUsed < held ? `${fill.vouchersUsed} of your ${plural(held, 'voucher')}` : plural(held, 'voucher');
+    return used + (active.vouchers.length > 1 ? ` (${comboLabel(fill.combo)})` : '');
+  }
+
   function headlineFor(best) {
     if (best.flat) {
       const upTo = best.P < O.maxPump(active) - 1e-9 ? ` to ${money(best.P)}` : '';
       return [el('span', { class: 'lead' }, 'Pump any amount '),
         best.flatFrom > 0.01 ? `from ${money(best.flatFrom)}${upTo}, the rate is the same` : 'You save the same rate however much you pump'];
     }
-    const kinds = active.vouchers.length > 1 && best.vouchersUsed ? ` (${comboLabel(best.combo)})` : '';
-    const held = totalHeld();
-    const used = best.vouchersUsed < held ? `${best.vouchersUsed} of your ${plural(held, 'voucher')}` : plural(held, 'voucher');
-    return [el('span', { class: 'lead' }, 'Pump ', el('b', null, money(best.P)), ' '),
-      best.vouchersUsed ? `using ${used}${kinds}` : 'using no vouchers'];
+    return [el('span', { class: 'lead' }, 'Pump ', el('b', null, money(best.P)), ' '), `using ${vouchersText(best)}`];
   }
 
   function renderSavings(best) {
@@ -1120,13 +1139,58 @@
         el('small', null, `${off(best.savingsRate)} off`)]));
   }
 
+  const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
+
   function renderFigures(best) {
-    const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
     const rate = price && figure(price.estimated ? 'Per litre, estimated' : 'Per litre', '$' + best.costPerLitre.toFixed(price.estimated ? 2 : 3));
     $('figures').replaceChildren(...(best.flat
       ? [rate]
       : [figure('You pay', money(best.final)), rate,
         price && figure('Room needed in tank', `${best.litres.toFixed(1)} L`)]).filter(Boolean));
+  }
+
+  // What an amount the user picks would cost, and the litres it buys. Works with no discounts too.
+  function renderOwn(valid) {
+    const best = outcome && outcome.best;
+    $('own-section').hidden = !valid || !(price || best);
+    if ($('own-section').hidden) return;
+
+    const input = $('own-amount');
+    const P = Math.round(Number(input.value) * 100) / 100;
+    const typed = input.value !== '';
+    const fill = typed && P > 0 ? O.bestAtAmount(P, active) : null;
+    const error = !typed || fill ? '' : P > 0 ? 'Too many voucher combinations' : 'Enter an amount above 0';
+    $('own-error').textContent = error;
+    input.setAttribute('aria-invalid', String(Boolean(error)));
+    $('own-result').hidden = !fill;
+    if (!fill) return;
+
+    const about = price && price.estimated;
+    $('own-figures').replaceChildren(...[
+      figure('You pay', money(fill.final)),
+      price && figure(about ? 'Litres, estimated' : 'Litres', `${fill.litres.toFixed(about ? 1 : 2)} L`),
+      price && figure(about ? 'Per litre, estimated' : 'Per litre', '$' + fill.costPerLitre.toFixed(about ? 2 : 3)),
+    ].filter(Boolean));
+
+    const saved = fill.gross - fill.final;
+    const text = [];
+    if (totalHeld()) text.push(`This uses ${vouchersText(fill)}.`);
+    text.push(saved >= 0.005 ? `You save ${money(saved)} (${off(fill.savingsRate)} off).` : 'No discount applies at this amount.');
+    if (best && price) {
+      const more = fill.costPerLitre - best.costPerLitre;
+      if (more >= 0.0005) text.push(`That is ${about ? 'about ' : ''}$${more.toFixed(3)} a litre more than the best fill${best.flat ? '' : ` of ${money(best.P)}`}.`);
+      else if (more > -0.0005) text.push('This is as cheap per litre as the best fill.');
+      // Cheaper than the best fill only happens past a full tank, which the note covers.
+    }
+    $('own-summary').textContent = text.join(' ');
+
+    const notes = [];
+    if (active.card.enabled && !fill.cardApplied) {
+      notes.push(`No card discount: the bill is ${money(fill.beforeCard)}, below your card's ${money(active.card.minFinalSpend)} minimum.`);
+    }
+    if (price && P > O.maxPump(active) + 1e-9) notes.push(`This is more than a ${TANK} L tank can take.`);
+    $('own-note').hidden = !notes.length;
+    $('own-note').replaceChildren(icon('warning'), el('span', null, notes.join(' ')));
   }
 
   function renderReceipt(r) {
@@ -1513,6 +1577,7 @@
     renderInsights();
     renderSetups();
     renderCompare();
+    renderOwn(!Object.keys(errors).length);
 
     $('empty').hidden = Boolean(best);
     $('answer').hidden = !best;
@@ -1923,6 +1988,10 @@
     showCardFields();
     changed();
   });
+  $('own-amount').addEventListener('input', () => {
+    fit($('own-amount'));
+    renderOwn(true); // the panel is only on screen when the settings are valid
+  });
   $('add-voucher').addEventListener('click', () => {
     settings.vouchers.push({ value: NaN, minSpend: NaN, qty: 1 });
     fillForm();
@@ -1937,6 +2006,8 @@
     deleted = null;
     saveSetups();
     fillForm();
+    $('own-amount').value = '';
+    fit($('own-amount'));
     $('receipt-fields').reset();
     for (const input of $('receipt-fields').querySelectorAll('input')) fit(input);
     $('discount-fields').open = false;
@@ -1960,6 +2031,7 @@
   };
   for (const id of ['mini', 'answer-bar']) $(id).addEventListener('click', toAnswer);
 
+  fit($('own-amount'));
   setImage(null);
   $('receipt-mode').hidden = fromFile; // reading a photo needs the server
   showView(fromFile ? 'typed' : 'photo');
