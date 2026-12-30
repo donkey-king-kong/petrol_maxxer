@@ -139,6 +139,7 @@ Shown in this order, leaving out what cannot be worked out:
 - The table compares fills for one visit. Voucher counts that need more than 45 L get one closing row that says so and links to the plan.
 - Draw the chart as inline SVG, with the optimum marked. The cost axis runs on to a labelled line well below the lowest cost, so the best point does not look like zero. The label sits under the point with a background-coloured outline, and stays visible while another point is being read.
 - `chartSeries` says, for each point, which combination wins and whether the card applies. `chartMarks` turns that into the drops and the dead zones. Everything is labelled on the chart, with no key: each drop has its amount and what starts there in one row above the plot, and the widest dead zone says "Too little for card". If the drop labels do not all fit, the best fill's and the card's are kept first.
+- Light or dark is a sun and moon pair in the header, with the one in use raised, as a bare switch there did not say what it was for. It is one button, announced as a "Dark mode" switch.
 - The icon is a white petrol pump on the accent colour. `icons/icon.svg` is the source; the PNGs are drawn from it, full-bleed with more margin, for home screens. `manifest.json` names them and keeps `display: browser`, so a saved page still opens as a normal tab.
 - Insert user and server text with `textContent`, never `innerHTML`.
 
