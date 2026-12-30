@@ -233,29 +233,41 @@
   #savings small { display: inline-block; color: var(--label-2); font-size: .875rem; }
   .figures:empty { display: none; }
   #price-line { margin-top: 12px; }
-  #answer-mode { max-width: 360px; margin-bottom: 20px; }
-  #answer-mode label { flex: 1 1 0; }
-  #answer-mode span { min-height: 40px; }
+  .card-tabs { display: flex; gap: 28px; margin: -20px -20px 20px; padding: 0 20px; border-bottom: .5px solid var(--separator); }
+  .card-tabs label { position: relative; cursor: pointer; }
+  .card-tabs input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .card-tabs span { display: flex; align-items: center; min-height: 52px; color: var(--label-2); font-size: 1.0625rem; font-weight: 600; white-space: nowrap; transition: color .15s; }
+  .card-tabs span::after { content: ""; position: absolute; left: 0; right: 0; bottom: -.5px; height: 3px; border-radius: 3px 3px 0 0; background: var(--accent); transform: scaleX(0); transition: transform .2s cubic-bezier(.22, 1, .36, 1); }
+  .card-tabs label:hover span { color: var(--label); }
+  .card-tabs input:checked + span { color: var(--accent); }
+  .card-tabs input:checked + span::after { transform: none; }
+  .card-tabs input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: -4px; border-radius: 10px; }
+  @media (min-width: 900px) { .card-tabs { margin: -24px -24px 24px; padding: 0 24px; } }
   #own-head { font-size: 1.1875rem; line-height: 1.4; }
-  #own-head label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px .25em; font-size: clamp(2rem, 9vw, 4rem); font-weight: 700; line-height: 1.08; letter-spacing: -.035em; }
-  #own-head .value { height: 1.25em; min-height: 44px; padding: 0 .25em; border-radius: 12px; color: var(--accent); }
-  #own-head .value > span { color: inherit; }
-  #own-head .error { padding: 4px 0 0; text-align: left; font-size: .9375rem; }
-  #own-using { margin-top: 4px; }
-  #own-compare { margin-top: 4px; }
+  #own-head label { display: block; margin-bottom: 8px; font-size: 1.0625rem; font-weight: 600; }
+  .amount-field { display: flex; align-items: center; gap: 4px; max-width: 320px; height: 56px; padding: 0 16px; border: 1.5px solid var(--label-2); border-radius: 14px; background: var(--cell); font-size: 1.625rem; font-weight: 600; letter-spacing: -.02em; cursor: text; transition: border-color .15s; }
+  .amount-field > span { color: var(--label-2); }
+  .amount-field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; outline: none; font-weight: inherit; letter-spacing: inherit; caret-color: var(--accent); -moz-appearance: textfield; appearance: textfield; }
+  .amount-field input::placeholder { color: var(--label-2); opacity: 1; font-weight: 400; }
+  .amount-field:hover { border-color: var(--label); }
+  .amount-field:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); }
+  .amount-field:has([aria-invalid=true]) { border-color: var(--red); outline-color: var(--red); }
+  #own-head .error { padding: 8px 0 0; text-align: left; font-size: .9375rem; }
+  #own-answer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 520px; margin: 24px 0 0; }
+  #own-answer dt { font-size: 1.0625rem; font-weight: 600; }
+  #own-answer dd { margin: 0; color: var(--label-2); font-size: .9375rem; }
+  #own-answer .big { color: var(--label); font-size: clamp(1.625rem, 8.5vw, 3rem); font-weight: 700; line-height: 1.15; letter-spacing: -.03em; white-space: nowrap; }
+  #own-answer .pay { color: var(--accent); }
+  #own-answer .none { color: var(--label-2); }
+  #own-advice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 20px; padding-top: 20px; border-top: .5px solid var(--separator); }
+  #own-advice p { flex: 1 1 240px; }
+  #own-advice strong { display: block; font-weight: 600; }
+  #headline .lead b.none, .figures dd.none { color: var(--label-2); }
   .stale { color: var(--label); font-weight: 600; }
   .stale .icon { display: inline-block; width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; color: var(--amber); }
   #compare-fresh { margin-top: 12px; font-size: .8125rem; }
   .note { display: flex; gap: 8px; align-items: flex-start; color: var(--label-2); font-size: .9375rem; margin-top: 16px; }
   .note .icon { color: var(--amber); }
-  #empty { min-height: 200px; display: grid; align-content: center; gap: 16px; }
-  #empty h2 { font-size: 1.375rem; }
-  #steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-  #steps li { display: flex; align-items: center; gap: 12px; }
-  #steps li::before { content: ""; width: 20px; height: 20px; flex: none; border: 1.75px solid var(--off); border-radius: 50%; }
-  #steps li.done { color: var(--label-2); }
-  #steps li.done::before { display: none; }
-  #steps li.done .icon { color: var(--on-accent); background: var(--accent); border-radius: 50%; padding: 3px; stroke-width: 3; }
 
   .table-wrap { margin: 0 -10px; container-type: inline-size; }
   table { border-collapse: collapse; width: 100%; font-size: .9375rem; }
@@ -344,30 +356,31 @@
 </nav>
 <main>
   <section class="panel result" id="result" aria-live="polite">
-    <fieldset id="answer-mode" hidden>
+    <fieldset id="answer-mode">
       <legend class="sr-only">Amount to pump</legend>
-      <div class="segments">
+      <div class="card-tabs">
         <label><input type="radio" name="answer-mode" value="best" checked><span>Best amount</span></label>
         <label><input type="radio" name="answer-mode" value="own"><span>My amount</span></label>
       </div>
     </fieldset>
-    <div id="empty">
-      <h2 id="empty-title">Find your best fill</h2>
-      <ul id="steps"></ul>
-    </div>
-    <div id="answer" hidden>
+    <div id="answer">
       <p id="headline" tabindex="-1"></p>
       <div id="own-head" tabindex="-1" hidden>
-        <label>Pump <span class="value"><span>$</span><input type="number" id="own-amount" step="0.01" min="0" inputmode="decimal" placeholder="0" autocomplete="off" aria-describedby="own-error"></span></label>
+        <label for="own-amount">How much do you want to pump?</label>
+        <div class="amount-field"><span aria-hidden="true">$</span><input type="number" id="own-amount" step="0.01" min="0" inputmode="decimal" enterkeyhint="done" placeholder="0.00" autocomplete="off" aria-describedby="own-error"></div>
         <span class="error" id="own-error"></span>
-        <p id="own-using"></p>
       </div>
+      <dl id="own-answer" hidden></dl>
       <p id="repeat" class="muted" hidden></p>
       <p id="savings"></p>
-      <p id="own-compare" class="muted" hidden></p>
       <dl id="figures" class="figures"></dl>
       <p id="price-line" class="muted"></p>
+      <p id="pending" class="muted" hidden></p>
       <p id="dead-zone" class="note" hidden></p>
+      <div id="own-advice" hidden>
+        <p id="own-advice-text"></p>
+        <button type="button" id="use-best" class="tinted"></button>
+      </div>
     </div>
   </section>
 
@@ -600,7 +613,6 @@
   let chosen = null; // combo key picked in the table; null follows the best
   let outcome = null;
   let mode = 'best'; // or 'own', for an amount the user types
-  let ownTyped = false; // until they type one, their amount starts at the best
   let shown = null; // the fill in the answer card, or null
   let timer = null;
   let active = null; // settings with the price and tank filled in, as used for the results
@@ -779,25 +791,46 @@
 
   // Under the answer: which price the cost per litre came from.
   function renderPriceLine() {
-    $('price-line').hidden = !price;
-    if (!price) return;
+    $('price-line').hidden = priceState === 'failed'; // the note under Petrol says so
+    if (!price) {
+      $('price-line').textContent = !settings.brand ? 'Choose a brand to see the litres and cost per litre.'
+        : priceState === 'loading' ? 'Loading prices…' : 'There is no price for this grade.';
+      return;
+    }
     const about = price.estimated ? 'about ' : '';
     $('price-line').replaceChildren(`${settings.brand} ${GRADES[settings.grade]}: ${about}$${price.value.toFixed(2)}/L before discounts.`, ' ', freshLine());
   }
 
-  // What is still needed before there is anything to show on the right.
+  // Whether each thing a full answer needs is filled in: the brand, any discount, then each one started.
   function steps(s = settings) {
     const empty = (...values) => values.some((x) => !Number.isFinite(x));
     const card = s.card;
     const list = [];
-    if (priceState !== 'failed') list.push({ text: 'Choose your petrol brand', done: Boolean(s.brand) });
-    list.push({ text: 'Add a kiosk, voucher or card discount', done: s.kioskRate > 0 || s.vouchers.length > 0 || card.enabled });
-    s.vouchers.forEach((v, i) => {
-      if (empty(v.value, v.minSpend, v.qty)) list.push({ text: `Fill in voucher ${i + 1}`, done: false });
-    });
-    if (card.enabled && empty(card.amount, card.minFinalSpend)) list.push({ text: 'Fill in your card discount', done: false });
+    if (priceState !== 'failed') list.push(Boolean(s.brand));
+    list.push(s.kioskRate > 0 || s.vouchers.length > 0 || card.enabled);
+    for (const v of s.vouchers) list.push(!empty(v.value, v.minSpend, v.qty));
+    if (card.enabled) list.push(!empty(card.amount, card.minFinalSpend));
     return list;
   }
+
+  // The settings without anything half filled in or wrong, so the answer can use the rest.
+  function usable(s, errors) {
+    const bad = (prefix) => Object.keys(errors).some((key) => key.startsWith(prefix));
+    const badVoucher = (i) => bad(`vouchers.${i}.`);
+    const left = s.vouchers.map((_, i) => i).filter(badVoucher).map((i) => `voucher ${i + 1}`);
+    if (bad('kioskRate')) left.unshift('kiosk discount');
+    if (bad('card.')) left.push('card discount');
+    $('pending').hidden = !left.length;
+    $('pending').textContent = left.length ? `Not counted yet: ${left.join(', ')}.` : '';
+    return {
+      ...s,
+      kioskRate: bad('kioskRate') ? 0 : s.kioskRate,
+      vouchers: s.vouchers.filter((_, i) => !badVoucher(i)),
+      card: { ...s.card, enabled: s.card.enabled && !bad('card.') },
+    };
+  }
+
+  const hasDiscount = (s) => s.kioskRate > 0 || s.vouchers.some((v) => v.qty > 0) || s.card.enabled;
 
   function showErrors(errors) {
     for (const input of $('settings').querySelectorAll('[data-key]')) {
@@ -873,7 +906,7 @@
   const copy = (s) => fromStored(JSON.parse(JSON.stringify(s)));
 
   // Enough is filled in, and filled in properly, to work out a best fill.
-  const complete = (s) => steps(s).every((step) => step.done)
+  const complete = (s) => steps(s).every(Boolean)
     && !Object.keys(O.validate({ ...s, kioskRate: s.kioskRate || 0, pricePerLitre: 1, maxLitres: 1 })).length;
 
   // A second "My SPC setup" becomes "My SPC setup 2".
@@ -1148,59 +1181,90 @@
     const saved = fill.gross - fill.final;
     $('savings').replaceChildren(...(fill.flat
       ? ['You save ', el('strong', null, percent(fill.savingsRate)), ' compared with paying full price']
-      : saved < 0.005 ? ['No discount applies at this amount']
-        : ['You save ', el('strong', null, money(saved)), ' compared with paying full price ',
-          el('small', null, `${off(fill.savingsRate)} off`)]));
+      : ['You save ', el('strong', null, money(saved)), ' compared with paying full price ',
+        el('small', null, `${off(fill.savingsRate)} off`)]));
   }
 
-  const figure = (name, value) => el('div', null, el('dt', null, name), el('dd', null, value));
+  const figure = (name, value) => el('div', null, el('dt', null, name),
+    value === null ? el('dd', { class: 'none' }, el('span', { 'aria-hidden': 'true' }, '–'), hidden('Not known yet')) : el('dd', null, value));
 
+  // Always the same three, with a dash for what is not known yet.
   function renderFigures(fill) {
     const about = price && price.estimated;
-    const rate = price && figure(about ? 'Est. per litre' : 'Per litre', '$' + fill.costPerLitre.toFixed(about ? 2 : 3));
-    const litres = price && figure(about ? 'Est. litres' : 'Litres', `${fill.litres.toFixed(1)} L`);
-    $('figures').replaceChildren(...(fill.flat ? [rate] : [figure('You pay', money(fill.final)), litres, rate]).filter(Boolean));
+    const one = fill && !fill.flat; // a flat rate has no single amount
+    $('figures').replaceChildren(...[
+      figure('You pay', one ? money(fill.final) : null),
+      priceState !== 'failed' && figure(about ? 'Est. litres' : 'Litres', one && price ? `${fill.litres.toFixed(1)} L` : null),
+      priceState !== 'failed' && figure(about ? 'Est. per litre' : 'Per litre', fill && price ? '$' + fill.costPerLitre.toFixed(about ? 2 : 3) : null),
+    ].filter(Boolean));
   }
 
-  // How the user's own amount compares with the best one.
-  function renderOwnCompare(fill, best) {
-    let text = '';
-    if (best) {
-      const target = money(best.flat ? best.flatFrom : best.P);
-      const more = fill.costPerLitre - best.costPerLitre;
-      if (Math.abs(more) < 0.0005) {
-        text = !best.flat && Math.abs(fill.gross - best.P) < 0.005 ? 'This is the best amount.' : 'This is as cheap per litre as the best amount.';
-      } else if (more > 0) {
-        const about = price && price.estimated;
-        text = `${target} is the best amount: ${price
-          ? `${about ? 'about ' : ''}$${more.toFixed(about && more >= 0.01 ? 2 : 3)} a litre cheaper.`
-          : `it saves ${off(best.savingsRate)} instead of ${off(fill.savingsRate)}.`}`;
-      }
-      // Cheaper than the best only happens past a full tank, which the note covers.
+  // What the user's own amount costs and buys, as the two biggest things on the card.
+  function renderOwnAnswer(fill) {
+    const about = price && price.estimated;
+    const big = (cls, value) => (value === null
+      ? el('dd', { class: 'big none' }, el('span', { 'aria-hidden': 'true' }, '–'), hidden('Not known yet'))
+      : el('dd', { class: `big ${cls}` }, value));
+    const saved = fill ? fill.gross - fill.final : 0;
+    const saving = !fill ? '' : saved >= 0.005 ? `You save ${money(saved)}`
+      : hasDiscount(active) ? 'No discount applies' : 'No discounts added';
+    const litres = fill && price;
+    $('own-answer').replaceChildren(...[
+      el('div', null, el('dt', null, 'You pay'), big('pay', fill ? money(fill.final) : null), el('dd', null, saving)),
+      priceState !== 'failed' && el('div', null, el('dt', null, about ? 'You get about' : 'You get'),
+        big('litres', litres ? `${fill.litres.toFixed(1)} L` : null),
+        el('dd', null, litres ? `${about ? 'about ' : ''}$${fill.costPerLitre.toFixed(about ? 2 : 3)} a litre` : '')),
+    ].filter(Boolean));
+  }
+
+  // How to get from the user's amount to the best one, and what that changes. Differences are
+  // taken between the figures as shown, so they add up on screen. Returns whether it covers the card.
+  function renderAdvice(fill, best) {
+    $('own-advice').hidden = $('use-best').hidden = true;
+    const more = fill && best ? fill.costPerLitre - best.costPerLitre : -1;
+    if (more <= -0.0005) return false; // cheaper than the best only past a full tank, which has its own note
+    const target = best.flat ? best.flatFrom : best.P;
+    $('own-advice').hidden = false;
+    if (more < 0.0005) {
+      $('own-advice-text').textContent = !best.flat && Math.abs(fill.P - best.P) < 0.005
+        ? 'This is the best amount.' : 'This is as cheap per litre as the best amount.';
+      return false;
     }
-    $('own-compare').hidden = !text;
-    $('own-compare').textContent = text;
+    const to = O.bestAtAmount(target, active);
+    const up = target > fill.P;
+    const card = active.card.enabled && !fill.cardApplied && to.cardApplied;
+    const reasons = [];
+    if (card) reasons.push('get your card discount');
+    if (to.vouchersUsed > fill.vouchersUsed) reasons.push(`use ${to.vouchersUsed === 1 ? 'a voucher' : `${to.vouchersUsed} vouchers`}`);
+
+    const cents = Math.round(to.final * 100) - Math.round(fill.final * 100);
+    const pay = cents ? `pay ${money(Math.abs(cents) / 100)} ${cents > 0 ? 'more' : 'less'}` : 'pay the same';
+    const tenths = Math.round(+to.litres.toFixed(1) * 10) - Math.round(+fill.litres.toFixed(1) * 10);
+    const get = !price ? '' : ` and get ${tenths ? `${(Math.abs(tenths) / 10).toFixed(1)} L` : 'slightly'} ${up ? 'more' : 'less'}`;
+    $('own-advice-text').replaceChildren(
+      el('strong', null, `Pump ${money(Math.abs(target - fill.P))} ${up ? 'more' : 'less'} ${reasons.length ? `to ${reasons.join(' and ')}` : 'for the lowest cost per litre'}`),
+      `You’d ${pay}${get}.`);
+    $('use-best').textContent = `Use ${short(target)}`;
+    $('use-best').dataset.amount = short(target).slice(1);
+    $('use-best').hidden = false;
+    return card;
   }
 
   // The amount the user typed, as a fill. Null, with a message if it is wrong, when there is none.
-  function readOwn(best) {
+  function readOwn() {
     const input = $('own-amount');
-    if (!ownTyped) input.value = best && !best.flat ? best.P : '';
-    fit(input);
     const typed = input.value !== '';
     const P = Math.round(Number(input.value) * 100) / 100;
     const fill = typed && P > 0 ? O.bestAtAmount(P, active) : null;
     const error = !typed || fill ? '' : P > 0 ? 'Too many voucher combinations' : 'Enter an amount above 0';
     $('own-error').textContent = error;
     input.setAttribute('aria-invalid', String(Boolean(error)));
-    $('own-using').textContent = fill ? (totalHeld() ? `using ${vouchersText(fill)}` : '')
-      : error ? '' : 'Type how much you want to pump';
     return fill && { ...fill, P };
   }
 
-  function renderOwnNote(fill) {
+  function renderOwnNote(fill, cardCovered) {
     const notes = [];
-    if (active.card.enabled && !fill.cardApplied) {
+    if (active.card.enabled && !fill.cardApplied && !cardCovered) {
       notes.push(`No card discount: the bill is ${money(fill.beforeCard)}, below your card's ${money(active.card.minFinalSpend)} minimum.`);
     }
     if (price && fill.P > O.maxPump(active) + 1e-9) notes.push(`This is more than a ${TANK} L tank can take.`);
@@ -1210,23 +1274,20 @@
 
   // The answer card and the panels below it, for the user's own amount.
   function renderOwn(best) {
-    shown = readOwn(best);
+    shown = readOwn();
     for (const id of ['repeat', 'table-section', 'plan-section']) $(id).hidden = true; // only about the best amount
-    for (const id of ['savings', 'figures', 'price-line']) $(id).hidden = !shown;
+    $('savings').hidden = $('figures').hidden = true;
+    renderOwnAnswer(shown);
+    const cardCovered = renderAdvice(shown, best);
     $('breakdown-section').hidden = !shown || shown.gross - shown.final < 0.005;
     $('chart-section').hidden = !best || best.flat || !price;
     if (shown) {
-      renderSavings(shown);
-      renderFigures(shown);
-      renderPriceLine();
-      renderOwnNote(shown);
-      renderOwnCompare(shown, best);
+      renderOwnNote(shown, cardCovered);
       renderReceipt(shown);
       $('answer-bar').textContent = barText(shown);
       $('mini').textContent = `Pump ${money(shown.P)}, pay ${money(shown.final)}`;
     } else {
       $('dead-zone').hidden = true;
-      $('own-compare').hidden = true;
     }
     if (!$('chart-section').hidden) renderChart(best);
     showMini();
@@ -1616,49 +1677,42 @@
   function render() {
     price = findPrice();
     showPrice();
-    active = {
+    const all = {
       ...settings,
       kioskRate: Number.isNaN(settings.kioskRate) ? 0 : settings.kioskRate,
       pricePerLitre: price ? price.value : REFERENCE_PRICE,
       maxLitres: TANK,
     };
-    const errors = O.validate(active);
+    const errors = O.validate(all);
     showErrors(errors);
-    const todo = steps();
-    const ready = todo.every((s) => s.done);
-    outcome = ready && !Object.keys(errors).length ? O.optimise(active) : null;
+    active = usable(all, errors);
+    outcome = hasDiscount(active) ? O.optimise(active) : null;
     const best = outcome && outcome.best;
     renderInsights();
     renderSetups();
     renderCompare();
 
-    // An own amount only needs a price, so it works before any discount is entered.
-    const canOwn = !Object.keys(errors).length && Boolean(price || best);
-    const own = canOwn && mode === 'own';
-    $('answer-mode').hidden = !canOwn;
-    $('empty').hidden = own || Boolean(best);
-    $('answer').hidden = !own && !best;
+    const own = mode === 'own';
     $('headline').hidden = own;
-    $('own-head').hidden = !own;
+    $('own-head').hidden = $('own-answer').hidden = !own;
+    renderPriceLine();
     if (own) return renderOwn(best);
     shown = best;
-    $('own-compare').hidden = true;
-    for (const id of ['savings', 'figures']) $(id).hidden = false;
+    $('own-advice').hidden = true;
+    $('savings').hidden = !best;
+    $('figures').hidden = false;
+    renderFigures(best);
     if (!best) {
-      for (const id of RESULTS) $(id).hidden = true;
+      for (const id of [...RESULTS, 'repeat', 'dead-zone']) $(id).hidden = true;
+      $('headline').replaceChildren(el('span', { class: 'lead' }, 'Pump ', el('b', { class: 'none', 'aria-hidden': 'true' }, '$–'), ' '),
+        outcome ? `Over ${O.MAX_COMBOS} voucher combinations. Reduce the voucher quantities.`
+          : 'Add a kiosk, voucher or card discount to find the best amount');
       showMini();
-      $('empty-title').textContent = !ready ? 'Find your best fill'
-        : !outcome ? 'Check the highlighted fields'
-          : `Over ${O.MAX_COMBOS} voucher combinations. Reduce the voucher quantities.`;
-      $('steps').replaceChildren(...(ready ? [] : todo.map((s) => el('li', s.done ? { class: 'done' } : null,
-        s.done ? icon('check') : null, s.text, s.done ? hidden(', done') : null))));
       return;
     }
     $('headline').replaceChildren(...headlineFor(best));
     $('answer-bar').textContent = barText(best);
     $('mini').textContent = best.flat ? `Any amount, ${off(best.savingsRate)} off` : `Pump ${money(best.P)}, pay ${money(best.final)}`;
-    renderFigures(best);
-    renderPriceLine();
     renderDeadZone(best);
     $('table').classList.toggle('no-price', !price);
     $('rate-head').textContent = price && price.estimated ? 'Est. per litre' : 'Per litre';
@@ -1845,8 +1899,8 @@
     const r = receiptValues();
     const any = Object.values(r).some((x) => x !== null);
     // The receipt has its own price, and discounts are only compared once they are filled in.
-    const compare = steps().slice(priceState === 'failed' ? 0 : 1).every((s) => s.done);
-    showNoDiscounts(!compare || Object.keys(O.validate({ ...active, pricePerLitre: 1 })).length > 0);
+    const compare = steps().slice(priceState === 'failed' ? 0 : 1).every(Boolean);
+    showNoDiscounts(!compare || Object.keys(O.validate({ ...settings, kioskRate: settings.kioskRate || 0, pricePerLitre: 1, maxLitres: TANK })).length > 0);
     $('insights-empty').hidden = any;
     if (!any) {
       $('insights').replaceChildren();
@@ -2052,8 +2106,6 @@
     changed();
   });
   $('own-amount').addEventListener('input', () => {
-    ownTyped = true;
-    fit($('own-amount'));
     clearTimeout(timer);
     timer = setTimeout(render, 200);
   });
@@ -2061,6 +2113,19 @@
     setMode(event.target.value);
     render();
   });
+  // With a mouse, choosing My amount is ready to type. Not on touch, where the keyboard would cover
+  // the result, nor when the arrow keys move between the tabs.
+  $('answer-mode').addEventListener('click', (event) => {
+    if (!event.detail || event.target.value !== 'own' || !window.matchMedia('(pointer: fine)').matches) return;
+    setTimeout(() => $('own-amount').focus()); // the field is shown by the change event, which comes next
+  });
+  $('use-best').addEventListener('click', () => {
+    $('own-amount').value = $('use-best').dataset.amount;
+    render();
+    $('own-head').focus({ preventScroll: true }); // the button is gone; the field would open a keyboard
+  });
+  $('own-amount').addEventListener('keydown', (event) => { if (event.key === 'Enter') event.target.blur(); });
+  document.querySelector('.amount-field').addEventListener('click', () => $('own-amount').focus());
   $('add-voucher').addEventListener('click', () => {
     settings.vouchers.push({ value: NaN, minSpend: NaN, qty: 1 });
     fillForm();
@@ -2076,7 +2141,7 @@
     saveSetups();
     fillForm();
     setMode('best');
-    ownTyped = false;
+    $('own-amount').value = '';
     $('receipt-fields').reset();
     for (const input of $('receipt-fields').querySelectorAll('input')) fit(input);
     $('discount-fields').open = false;

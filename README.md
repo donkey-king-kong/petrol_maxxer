@@ -37,10 +37,10 @@ A DeepSeek key is optional and only used to read receipt images. Without one the
 - **Where to pump**: with two or more saved setups, they are ranked by cost per litre at each brand's price. Estimated prices are marked, with the price at which the ranking would change.
 - Two tabs: **Before pumping** to find the cheapest fill, and **After pumping** (`#after`) to check a receipt.
 - Best pump amount for every voucher combination, with a breakdown, a cost-per-litre chart that labels each price drop and shades dead zones, and dead zone warnings.
-- **Best amount** or **My amount**: a switch on the answer card. Type any pump amount to see what you would pay, the litres you would get and how it compares with the best amount. It uses the discounts already entered and picks the cheapest vouchers.
+- **Best amount** or **My amount**: tabs on the answer card, there from the start. Type any pump amount to see what you would pay, the litres you would get and how it compares with the best amount. It uses the discounts entered so far and picks the cheapest vouchers.
 - A plan for using up all your vouchers, shown when it takes more than one visit or leaves some unused. It finds the split with the lowest cost per litre overall, and assumes the card discount works on every visit.
 - Pick a brand and grade, and today's pump price is looked up for you.
-- Results appear once a brand and at least one discount are filled in. Fills are limited to 45 L, and the answer says how many litres that is, so you can tell if your tank has room.
+- Results update as you fill things in. A discount counts once all its boxes are filled, and litres need a brand. Fills are limited to 45 L, and the answer says how many litres that is, so you can tell if your tank has room.
 - Check a receipt: cost per litre paid, whether the fill was optimal, discounts missed, which calculation order it used and any line that does not add up. Upload a photo and correct what was read, or type in three numbers: pump amount, amount paid and litres. The discounts on the receipt are optional and add the line and order checks.
 
 ## Receipt photos
